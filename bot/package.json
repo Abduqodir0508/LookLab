@@ -1,0 +1,15 @@
+{
+  "name": "looklab-bot",
+  "version": "1.0.0",
+  "description": "LookLab Telegram Order Confirmation Bot (@loklab_bot)",
+  "main": "src/index.js",
+  "scripts": {
+    "start": "node src/index.js",
+    "dev": "node --watch src/index.js"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.49.1",
+    "dotenv": "^16.4.7",
+    "telegraf": "^4.16.3"
+  }
+}

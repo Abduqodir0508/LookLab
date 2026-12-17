@@ -1,0 +1,62 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --bg-primary: #faf6f0;
+  --bg-secondary: #f2ece1;
+  --bg-card: #ffffff;
+  --text-primary: #1c1917;
+  --text-muted: #6b6259;
+  --accent: #c8a97e;
+  --border-color: #e6ddd0;
+}
+
+.dark {
+  --bg-primary: #121110;
+  --bg-secondary: #1c1a18;
+  --bg-card: #1c1a18;
+  --text-primary: #faf6f0;
+  --text-muted: #a89f94;
+  --accent: #d4b588;
+  --border-color: #2e2b27;
+}
+
+html,
+body {
+  background-color: var(--bg-primary);
+  color: var(--text-primary);
+  transition: background-color 0.25s ease, color 0.25s ease;
+}
+
+/* Custom Range Slider */
+input[type='range'].looklab-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--border-color);
+  outline: none;
+}
+
+input[type='range'].looklab-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--accent);
+  cursor: pointer;
+  border: 2px solid var(--bg-card);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2);
+}
+
+input[type='range'].looklab-slider::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--accent);
+  cursor: pointer;
+  border: 2px solid var(--bg-card);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2);
+}

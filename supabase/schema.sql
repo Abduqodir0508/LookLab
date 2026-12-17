@@ -66,6 +66,11 @@ CREATE POLICY "Public can read products"
   ON public.products FOR SELECT
   USING (true);
 
+-- Grant table privileges to API roles
+GRANT USAGE ON SCHEMA public TO anon, authenticated, service_role;
+GRANT SELECT ON TABLE public.products TO anon, authenticated;
+GRANT ALL ON TABLE public.products, public.checkout_codes, public.orders TO service_role;
+
 -- ============================================================
 -- Storage Bucket for Product Images
 -- ============================================================

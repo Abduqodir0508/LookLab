@@ -18,7 +18,12 @@ import {
 } from 'lucide-react';
 import { useTheme } from '../context/ThemeContext';
 import { useCart } from '../context/CartContext';
-import { FALLBACK_PRODUCTS, fetchProducts } from '../lib/api';
+import {
+  CATEGORY_LABELS,
+  FALLBACK_PRODUCTS,
+  fetchProducts,
+  formatUZS,
+} from '../lib/api';
 import {
   calculateRecommendedSize,
   CLOTHING_SIZES,
@@ -31,7 +36,7 @@ const MannequinCanvas = dynamic(() => import('./MannequinCanvas'), {
     <div className="flex h-full min-h-[460px] items-center justify-center bg-beige/60 dark:bg-obsidian-card">
       <div className="flex items-center gap-2 text-sm text-charcoal/70 dark:text-cream/70">
         <Loader2 className="h-5 w-5 animate-spin text-champagne" />
-        <span>Loading 3D Studio...</span>
+        <span>3D Studiya yuklanmoqda...</span>
       </div>
     </div>
   ),
@@ -39,33 +44,41 @@ const MannequinCanvas = dynamic(() => import('./MannequinCanvas'), {
 
 const CATEGORIES = ['All', 'Tops', 'Outerwear', 'Bottoms', 'Shoes'];
 
+const CAMERA_PRESETS = [
+  { key: 'front', label: 'Oldi' },
+  { key: 'side', label: 'Yon' },
+  { key: 'back', label: 'Orqa' },
+];
+
 export default function StudioClient() {
   const { theme } = useTheme();
   const { addItem, addLook } = useCart();
 
-  // Products state
+  // Mahsulotlar holati
   const [products, setProducts] = useState([]);
   const [loadingProducts, setLoadingProducts] = useState(true);
   const [usingFallback, setUsingFallback] = useState(false);
 
-  // Filter state
+  // Filtr holati
   const [activeCategory, setActiveCategory] = useState('All');
   const [searchQuery, setSearchQuery] = useState('');
 
-  // Mannequin & Sizing state
+  // Maneken va o'lcham holati
   const [gender, setGender] = useState('male');
-  const [heightCm, setHeightCm] = useState(178);
-  const [weightKg, setWeightKg] = useState(74);
+  const [heightCm, setHeightCm] = useState(175);
+  const [weightKg, setWeightKg] = useState(72);
+  const [heightInput, setHeightInput] = useState('175');
+  const [weightInput, setWeightInput] = useState('72');
   const [calculatingSize, setCalculatingSize] = useState(false);
   const [manualSize, setManualSize] = useState(null);
   const [shoeSize, setShoeSize] = useState('42');
 
-  // 3D Controls state
+  // 3D boshqaruv holati
   const [isWalking, setIsWalking] = useState(false);
   const [cameraPreset, setCameraPreset] = useState('front');
   const [presetTrigger, setPresetTrigger] = useState(0);
 
-  // Equipped layers
+  // Kiyintirilgan qatlamlar
   const [equipped, setEquipped] = useState({
     Tops: null,
     Outerwear: null,
@@ -100,7 +113,7 @@ export default function StudioClient() {
     };
   }, []);
 
-  // Auto-equip starter look once products load
+  // Dastlabki obrazni avtomatik kiyintirish
   useEffect(() => {
     if (products.length === 0) return;
     setEquipped((prev) => {
@@ -119,7 +132,7 @@ export default function StudioClient() {
     [gender, heightCm, weightKg]
   );
 
-  // Brief calculating shimmer when measurements change
+  // O'lcham o'zgarganda qisqa hisoblash indikatori
   useEffect(() => {
     setCalculatingSize(true);
     const timer = setTimeout(() => {
@@ -172,22 +185,52 @@ export default function StudioClient() {
     setPresetTrigger((n) => n + 1);
   };
 
+  // To'g'ridan-to'g'ri raqam kiritish boshqaruvi (bo'y)
+  const handleHeightInputChange = (val) => {
+    setHeightInput(val);
+    const parsed = Number(val);
+    if (!Number.isNaN(parsed) && parsed >= 140 && parsed <= 215) {
+      setHeightCm(parsed);
+    }
+  };
+
+  const handleHeightBlur = () => {
+    const clamped = Math.max(140, Math.min(215, Number(heightInput) || 175));
+    setHeightCm(clamped);
+    setHeightInput(String(clamped));
+  };
+
+  // To'g'ridan-to'g'ri raqam kiritish boshqaruvi (vazn)
+  const handleWeightInputChange = (val) => {
+    setWeightInput(val);
+    const parsed = Number(val);
+    if (!Number.isNaN(parsed) && parsed >= 35 && parsed <= 160) {
+      setWeightKg(parsed);
+    }
+  };
+
+  const handleWeightBlur = () => {
+    const clamped = Math.max(35, Math.min(160, Number(weightInput) || 72));
+    setWeightKg(clamped);
+    setWeightInput(String(clamped));
+  };
+
   return (
     <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:py-8">
       {usingFallback && (
         <div className="mb-5 flex items-center justify-between rounded-2xl border border-champagne/40 bg-beige/80 px-4 py-2.5 text-xs text-charcoal dark:border-champagne-dark/30 dark:bg-obsidian-card dark:text-cream/90">
           <span>
-            Showing curated studio preview items. Connect Supabase in{' '}
-            <code className="font-mono font-semibold">backend/.env</code> to load live catalog &amp; checkout.
+            Namuna kiyimlar ko‘rsatilmoqda. Jonli katalog va zakazlar uchun{' '}
+            <code className="font-mono font-semibold">backend</code> serverini ishga tushiring.
           </span>
         </div>
       )}
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        {/* LEFT: 3D Fitting Room & Body Controls */}
+        {/* CHAP: 3D Kiyinish Xonasi va Qomat Boshqaruvi */}
         <section className="lg:col-span-7">
           <div className="overflow-hidden rounded-3xl border border-warm-border bg-white shadow-sm dark:border-obsidian-border dark:bg-obsidian-card">
-            {/* Top Bar Controls */}
+            {/* Yuqori Boshqaruv Paneli */}
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-warm-border px-5 py-3.5 dark:border-obsidian-border">
               <div className="flex items-center gap-2">
                 <button
@@ -200,7 +243,7 @@ export default function StudioClient() {
                   }`}
                 >
                   <User className="h-3.5 w-3.5" />
-                  Male
+                  Erkak
                 </button>
                 <button
                   type="button"
@@ -212,33 +255,33 @@ export default function StudioClient() {
                   }`}
                 >
                   <User className="h-3.5 w-3.5" />
-                  Female
+                  Ayol
                 </button>
               </div>
 
               <div className="flex flex-wrap items-center gap-1.5">
-                {['front', 'side', 'back'].map((preset) => (
+                {CAMERA_PRESETS.map((preset) => (
                   <button
-                    key={preset}
+                    key={preset.key}
                     type="button"
-                    onClick={() => triggerCamera(preset)}
-                    className={`rounded-full px-3 py-1 text-xs font-medium capitalize transition ${
-                      cameraPreset === preset
+                    onClick={() => triggerCamera(preset.key)}
+                    className={`rounded-full px-3 py-1 text-xs font-medium transition ${
+                      cameraPreset === preset.key
                         ? 'bg-beige text-charcoal dark:bg-obsidian-bg dark:text-champagne-dark'
                         : 'text-charcoal/60 hover:bg-beige/60 dark:text-cream/60 dark:hover:bg-obsidian-bg'
                     }`}
                   >
-                    {preset}
+                    {preset.label}
                   </button>
                 ))}
                 <button
                   type="button"
                   onClick={() => triggerCamera('reset')}
                   className="flex items-center gap-1 rounded-full px-2.5 py-1 text-xs text-charcoal/60 transition hover:bg-beige/60 dark:text-cream/60 dark:hover:bg-obsidian-bg"
-                  title="Reset Camera"
+                  title="Kamerani tiklash"
                 >
                   <RotateCcw className="h-3.5 w-3.5" />
-                  Reset
+                  Tiklash
                 </button>
                 <button
                   type="button"
@@ -250,12 +293,12 @@ export default function StudioClient() {
                   }`}
                 >
                   <Footprints className="h-3.5 w-3.5" />
-                  {isWalking ? 'Walking (Yurish)' : 'Walk (Yurish)'}
+                  {isWalking ? 'Yurmoqda' : 'Yurish'}
                 </button>
               </div>
             </div>
 
-            {/* 3D Canvas */}
+            {/* 3D Sahna */}
             <div className="relative h-[470px] sm:h-[540px]">
               <MannequinCanvas
                 gender={gender}
@@ -268,15 +311,18 @@ export default function StudioClient() {
                 isDark={theme === 'dark'}
               />
 
-              {/* Floating Smart Size Pill */}
+              {/* Tavsiya etilgan razmer oynachasi */}
               <div className="pointer-events-none absolute left-4 top-4 rounded-2xl border border-warm-border bg-cream/90 px-3.5 py-2 backdrop-blur-md dark:border-obsidian-border dark:bg-obsidian-bg/90">
                 <div className="flex items-center gap-2 text-xs">
                   <Sparkles className="h-3.5 w-3.5 text-champagne dark:text-champagne-dark" />
                   <span className="text-charcoal/70 dark:text-cream/70">
-                    Recommended:
+                    Tavsiya etilgan razmer:
                   </span>
                   {calculatingSize ? (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin text-champagne" />
+                    <span className="flex items-center gap-1 text-[11px] text-champagne">
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      Hisoblanmoqda...
+                    </span>
                   ) : (
                     <span className="font-bold text-charcoal dark:text-cream">
                       {recommendation.size}
@@ -289,74 +335,84 @@ export default function StudioClient() {
               </div>
             </div>
 
-            {/* Body Morphing + Size Override Bar */}
+            {/* Bo'y va Vazn kiritish + Razmer tanlash */}
             <div className="grid grid-cols-1 gap-5 border-t border-warm-border bg-cream/50 p-5 dark:border-obsidian-border dark:bg-obsidian-bg/40 sm:grid-cols-2">
-              {/* Height */}
+              {/* Bo'y (sm) */}
               <div>
-                <div className="mb-2 flex items-center justify-between">
+                <div className="mb-2 flex items-center justify-between gap-2">
                   <label className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-charcoal/75 dark:text-cream/75">
                     <Ruler className="h-3.5 w-3.5 text-champagne dark:text-champagne-dark" />
-                    Height (cm)
+                    Bo‘y (sm)
                   </label>
-                  <input
-                    type="number"
-                    min={145}
-                    max={210}
-                    value={heightCm}
-                    onChange={(e) =>
-                      setHeightCm(
-                        Math.max(145, Math.min(210, Number(e.target.value) || 145))
-                      )
-                    }
-                    className="w-16 rounded-lg border border-warm-border bg-white px-2 py-1 text-right text-xs font-semibold dark:border-obsidian-border dark:bg-obsidian-card"
-                  />
+                  <div className="flex items-center gap-1">
+                    <input
+                      type="number"
+                      min={140}
+                      max={215}
+                      value={heightInput}
+                      onChange={(e) => handleHeightInputChange(e.target.value)}
+                      onBlur={handleHeightBlur}
+                      placeholder="175"
+                      className="w-20 rounded-lg border border-warm-border bg-white px-2.5 py-1 text-right text-sm font-semibold outline-none focus:border-champagne dark:border-obsidian-border dark:bg-obsidian-card dark:focus:border-champagne-dark"
+                    />
+                    <span className="text-xs text-charcoal/60 dark:text-cream/60">sm</span>
+                  </div>
                 </div>
                 <input
                   type="range"
-                  min={145}
-                  max={210}
+                  min={140}
+                  max={215}
                   value={heightCm}
-                  onChange={(e) => setHeightCm(Number(e.target.value))}
+                  onChange={(e) => {
+                    const v = Number(e.target.value);
+                    setHeightCm(v);
+                    setHeightInput(String(v));
+                  }}
                   className="looklab-slider w-full"
                 />
               </div>
 
-              {/* Weight */}
+              {/* Vazn (kg) */}
               <div>
-                <div className="mb-2 flex items-center justify-between">
+                <div className="mb-2 flex items-center justify-between gap-2">
                   <label className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-charcoal/75 dark:text-cream/75">
                     <Weight className="h-3.5 w-3.5 text-champagne dark:text-champagne-dark" />
-                    Weight (kg)
+                    Vazn (kg)
                   </label>
-                  <input
-                    type="number"
-                    min={40}
-                    max={150}
-                    value={weightKg}
-                    onChange={(e) =>
-                      setWeightKg(
-                        Math.max(40, Math.min(150, Number(e.target.value) || 40))
-                      )
-                    }
-                    className="w-16 rounded-lg border border-warm-border bg-white px-2 py-1 text-right text-xs font-semibold dark:border-obsidian-border dark:bg-obsidian-card"
-                  />
+                  <div className="flex items-center gap-1">
+                    <input
+                      type="number"
+                      min={35}
+                      max={160}
+                      value={weightInput}
+                      onChange={(e) => handleWeightInputChange(e.target.value)}
+                      onBlur={handleWeightBlur}
+                      placeholder="72"
+                      className="w-20 rounded-lg border border-warm-border bg-white px-2.5 py-1 text-right text-sm font-semibold outline-none focus:border-champagne dark:border-obsidian-border dark:bg-obsidian-card dark:focus:border-champagne-dark"
+                    />
+                    <span className="text-xs text-charcoal/60 dark:text-cream/60">kg</span>
+                  </div>
                 </div>
                 <input
                   type="range"
-                  min={40}
-                  max={150}
+                  min={35}
+                  max={160}
                   value={weightKg}
-                  onChange={(e) => setWeightKg(Number(e.target.value))}
+                  onChange={(e) => {
+                    const v = Number(e.target.value);
+                    setWeightKg(v);
+                    setWeightInput(String(v));
+                  }}
                   className="looklab-slider w-full"
                 />
               </div>
 
-              {/* Size Override */}
+              {/* Razmerni qo'lda tanlash */}
               <div className="sm:col-span-2">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div className="flex flex-wrap items-center gap-1.5">
                     <span className="mr-1 text-xs font-semibold uppercase tracking-wider text-charcoal/70 dark:text-cream/70">
-                      Size:
+                      Razmer:
                     </span>
                     {CLOTHING_SIZES.map((sz) => {
                       const isSelected = activeClothingSize === sz;
@@ -387,7 +443,7 @@ export default function StudioClient() {
 
                   <div className="flex items-center gap-2">
                     <span className="text-xs font-semibold uppercase tracking-wider text-charcoal/70 dark:text-cream/70">
-                      Shoe EU:
+                      Oyoq kiyim:
                     </span>
                     <select
                       value={shoeSize}
@@ -406,25 +462,25 @@ export default function StudioClient() {
             </div>
           </div>
 
-          {/* Equipped Look Summary */}
+          {/* Tanlangan Obraz (Look) Xulosasi */}
           <div className="mt-5 rounded-3xl border border-warm-border bg-white p-5 shadow-sm dark:border-obsidian-border dark:bg-obsidian-card">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-champagne dark:text-champagne-dark">
-                  Current 3D Look
+                  Joriy 3D Obraz
                 </p>
                 <h3 className="font-serif text-xl font-semibold">
-                  {equippedList.length} {equippedList.length === 1 ? 'Piece' : 'Pieces'} Equipped
+                  {equippedList.length} ta kiyim tanlangan
                 </h3>
               </div>
 
               <div className="flex items-center gap-4">
                 <div className="text-right">
                   <p className="text-xs text-charcoal/60 dark:text-cream/60">
-                    Look Total
+                    Obraz narxi
                   </p>
                   <p className="font-serif text-2xl font-semibold">
-                    ${lookTotal.toFixed(2)}
+                    {formatUZS(lookTotal)}
                   </p>
                 </div>
 
@@ -435,7 +491,7 @@ export default function StudioClient() {
                   className="flex items-center gap-2 rounded-xl bg-charcoal px-4 py-3 text-xs font-semibold uppercase tracking-wider text-cream transition hover:bg-charcoal/90 disabled:opacity-40 dark:bg-champagne-dark dark:text-obsidian-bg dark:hover:bg-champagne"
                 >
                   <ShoppingBag className="h-4 w-4" />
-                  Add Look to Cart
+                  To‘liq obrazni savatga
                 </button>
               </div>
             </div>
@@ -450,7 +506,7 @@ export default function StudioClient() {
                       key={cat}
                       className="flex items-center justify-between rounded-xl border border-warm-border bg-cream/60 px-3.5 py-2.5 dark:border-obsidian-border dark:bg-obsidian-bg/60"
                     >
-                      <div className="flex items-center gap-2.5 min-w-0">
+                      <div className="flex min-w-0 items-center gap-2.5">
                         <span
                           className="h-3.5 w-3.5 flex-shrink-0 rounded-full border border-black/15"
                           style={{ backgroundColor: item.color_hex || '#1C1917' }}
@@ -458,7 +514,7 @@ export default function StudioClient() {
                         <div className="min-w-0">
                           <p className="truncate text-xs font-semibold">{item.name}</p>
                           <p className="text-[11px] text-charcoal/60 dark:text-cream/60">
-                            {cat} • ${Number(item.price).toFixed(2)}
+                            {CATEGORY_LABELS[cat] || cat} • {formatUZS(item.price)}
                           </p>
                         </div>
                       </div>
@@ -468,7 +524,7 @@ export default function StudioClient() {
                           setEquipped((prev) => ({ ...prev, [cat]: null }))
                         }
                         className="ml-2 rounded-full p-1 text-charcoal/40 hover:bg-beige hover:text-charcoal dark:text-cream/40 dark:hover:bg-obsidian-card dark:hover:text-cream"
-                        title={`Remove ${cat}`}
+                        title="Yechish"
                       >
                         <X className="h-3.5 w-3.5" />
                       </button>
@@ -480,31 +536,31 @@ export default function StudioClient() {
           </div>
         </section>
 
-        {/* RIGHT: Curated Garment Catalog */}
+        {/* O'NG: Kiyimlar Katalogi */}
         <section className="lg:col-span-5">
           <div className="rounded-3xl border border-warm-border bg-white p-5 shadow-sm dark:border-obsidian-border dark:bg-obsidian-card">
             <div className="mb-4">
               <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-champagne dark:text-champagne-dark">
-                Lookbook Catalog
+                Kiyimlar Katalogi
               </p>
               <h2 className="font-serif text-2xl font-semibold">
-                Curated Pieces
+                Tanlangan Modellar
               </h2>
             </div>
 
-            {/* Search */}
+            {/* Qidiruv */}
             <div className="relative mb-4">
               <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-charcoal/40 dark:text-cream/40" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search jackets, blazers, trousers..."
+                placeholder="Kurtka, pidjak, shim qidirish..."
                 className="w-full rounded-xl border border-warm-border bg-cream/60 py-2.5 pl-10 pr-4 text-sm outline-none transition focus:border-champagne dark:border-obsidian-border dark:bg-obsidian-bg dark:focus:border-champagne-dark"
               />
             </div>
 
-            {/* Category Tabs */}
+            {/* Kategoriya tugmalari */}
             <div className="mb-5 flex flex-wrap gap-1.5">
               {CATEGORIES.map((cat) => (
                 <button
@@ -517,19 +573,19 @@ export default function StudioClient() {
                       : 'border border-warm-border text-charcoal/70 hover:border-champagne dark:border-obsidian-border dark:text-cream/70'
                   }`}
                 >
-                  {cat}
+                  {CATEGORY_LABELS[cat] || cat}
                 </button>
               ))}
             </div>
 
-            {/* Product List */}
+            {/* Mahsulotlar ro'yxati */}
             {loadingProducts ? (
               <div className="flex h-64 items-center justify-center">
                 <Loader2 className="h-6 w-6 animate-spin text-champagne" />
               </div>
             ) : filteredProducts.length === 0 ? (
               <div className="py-12 text-center text-sm text-charcoal/60 dark:text-cream/60">
-                No garments match your filter.
+                Qidiruv bo‘yicha kiyim topilmadi.
               </div>
             ) : (
               <div className="grid max-h-[680px] grid-cols-1 gap-3.5 overflow-y-auto pr-1 sm:grid-cols-2 lg:grid-cols-1">
@@ -564,18 +620,18 @@ export default function StudioClient() {
                         )}
                       </div>
 
-                      <div className="flex flex-1 flex-col justify-between min-w-0">
+                      <div className="flex min-w-0 flex-1 flex-col justify-between">
                         <div>
                           <div className="flex items-start justify-between gap-2">
                             <h3 className="truncate text-sm font-semibold">
                               {product.name}
                             </h3>
                             <span className="flex-shrink-0 text-sm font-bold text-charcoal dark:text-champagne-dark">
-                              ${Number(product.price).toFixed(2)}
+                              {formatUZS(product.price)}
                             </span>
                           </div>
                           <div className="mt-1 flex items-center gap-2 text-[11px] text-charcoal/65 dark:text-cream/65">
-                            <span>{product.category}</span>
+                            <span>{CATEGORY_LABELS[product.category] || product.category}</span>
                             <span>•</span>
                             <span className="flex items-center gap-1">
                               <span
@@ -602,18 +658,18 @@ export default function StudioClient() {
                             {isEquipped ? (
                               <>
                                 <Check className="h-3.5 w-3.5" />
-                                Equipped
+                                Kiyilgan
                               </>
                             ) : (
-                              'Try on 3D'
+                              '3D da kiyish'
                             )}
                           </button>
 
                           <button
                             type="button"
                             onClick={() => addItem(product, targetSize)}
-                            className="flex items-center justify-center gap-1 rounded-xl bg-charcoal px-3 py-2 text-xs font-semibold text-cream transition hover:bg-charcoal/90 dark:bg-obsidian-card dark:text-cream dark:border dark:border-obsidian-border dark:hover:border-champagne-dark"
-                            title={`Add size ${targetSize} to cart`}
+                            className="flex items-center justify-center gap-1 rounded-xl bg-charcoal px-3 py-2 text-xs font-semibold text-cream transition hover:bg-charcoal/90 dark:border dark:border-obsidian-border dark:bg-obsidian-card dark:text-cream dark:hover:border-champagne-dark"
+                            title={`${targetSize} razmerni savatga qo‘shish`}
                           >
                             <ShoppingBag className="h-3.5 w-3.5" />
                             <span>+{targetSize}</span>

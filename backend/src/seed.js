@@ -3,94 +3,94 @@ const { supabase } = require('./config/supabase');
 
 const STARTER_PRODUCTS = [
   {
-    name: 'Essential White T-Shirt',
+    name: 'Oq Klassik Futbolka',
     category: 'Tops',
-    price: 29.0,
-    color_name: 'Optic White',
+    price: 290000,
+    color_name: 'Oq',
     color_hex: '#F5F5F0',
     sizes: ['XS', 'S', 'M', 'L', 'XL', 'XXL'],
     image_url:
       'https://images.unsplash.com/photo-1521572163474-6864f9cf17ab?auto=format&fit=crop&w=800&q=80',
     description:
-      'Heavyweight 240gsm combed organic cotton crewneck tee with a tailored studio drape.',
+      '240gr zichlikdagi 100% organik paxtadan tikilgan yumshoq va qulay klassik futbolka.',
     material_preset: 'cotton',
   },
   {
-    name: 'Tailored Black Trousers',
+    name: 'Qora Klassik Shim',
     category: 'Bottoms',
-    price: 75.0,
-    color_name: 'Obsidian Black',
+    price: 650000,
+    color_name: 'Qora',
     color_hex: '#1A1918',
     sizes: ['XS', 'S', 'M', 'L', 'XL', 'XXL'],
     image_url:
       'https://images.unsplash.com/photo-1624378439575-d8705ad7ae80?auto=format&fit=crop&w=800&q=80',
     description:
-      'Relaxed-tapered wool-blend trousers with clean front pleats and pressed crease.',
+      'Jun aralash matodan tikilgan, zamonaviy bichimdagi klassik qora shim.',
     material_preset: 'wool',
   },
   {
-    name: 'Black Suede Zip Jacket (Olimpiyka)',
+    name: 'Qora Zamsha Olimpiyka (Zip Kurtka)',
     category: 'Outerwear',
-    price: 135.0,
-    color_name: 'Matte Black',
+    price: 1150000,
+    color_name: 'Mat Qora',
     color_hex: '#22201E',
     sizes: ['XS', 'S', 'M', 'L', 'XL', 'XXL'],
     image_url:
       'https://images.unsplash.com/photo-1551028719-00167b16eac5?auto=format&fit=crop&w=800&q=80',
     description:
-      'Minimalist luxury suede-touch zip-up olimpiyka jacket with stand collar and brushed metal zipper.',
+      'Minimalist hashamatli zamsha zamokli olimpiyka kurtkasi, tik yoqa va metall zamok bilan.',
     material_preset: 'suede',
   },
   {
-    name: 'Champagne Wool Suit Blazer',
+    name: 'Qaymoqrang Jun Kostyum Pidjak',
     category: 'Outerwear',
-    price: 185.0,
-    color_name: 'Warm Sand',
+    price: 1650000,
+    color_name: 'Qumrang',
     color_hex: '#C8B8A2',
     sizes: ['XS', 'S', 'M', 'L', 'XL', 'XXL'],
     image_url:
       'https://images.unsplash.com/photo-1507679799987-c73779587ccf?auto=format&fit=crop&w=800&q=80',
     description:
-      'Single-breasted structured atelier blazer crafted from Italian virgin wool.',
+      'Italiya junidan tikilgan bir tugmali tuzilmaviy atelye pidjagi.',
     material_preset: 'wool',
   },
   {
-    name: 'Charcoal Suit Trousers',
+    name: 'Kulrang Kostyum Shimi',
     category: 'Bottoms',
-    price: 95.0,
-    color_name: 'Warm Charcoal',
+    price: 780000,
+    color_name: 'To‘q Kulrang',
     color_hex: '#3A3632',
     sizes: ['XS', 'S', 'M', 'L', 'XL', 'XXL'],
     image_url:
       'https://images.unsplash.com/photo-1473966968600-fa801b869a1a?auto=format&fit=crop&w=800&q=80',
     description:
-      'Classic tailored suit trousers designed to pair effortlessly with structured blazers.',
+      'Pidjaklar bilan mukammal uyg‘unlashadigan klassik kostyum shimi.',
     material_preset: 'wool',
   },
   {
-    name: 'Minimalist White Sneakers',
+    name: 'Oq Minimalist Krossovka',
     category: 'Shoes',
-    price: 110.0,
-    color_name: 'Ivory White',
+    price: 950000,
+    color_name: 'Fil suyagi oq',
     color_hex: '#F2EFE9',
     sizes: ['38', '39', '40', '41', '42', '43', '44', '45'],
     image_url:
       'https://images.unsplash.com/photo-1549298916-b41d501d3772?auto=format&fit=crop&w=800&q=80',
     description:
-      'Full-grain calfskin low-top court sneakers with tonal stitched cupsole.',
+      'Tabiiy charmdan ishlangan, kundalik va klassik obrazlar uchun oq krossovka.',
     material_preset: 'leather',
   },
   {
-    name: 'Espresso Suede Loafers',
+    name: 'Jigarrang Zamsha Lofer',
     category: 'Shoes',
-    price: 145.0,
-    color_name: 'Espresso Brown',
+    price: 1250000,
+    color_name: 'Espresso Jigarrang',
     color_hex: '#4B3629',
     sizes: ['38', '39', '40', '41', '42', '43', '44', '45'],
     image_url:
       'https://images.unsplash.com/photo-1614252235316-8c857d38b5f4?auto=format&fit=crop&w=800&q=80',
     description:
-      'Hand-lasted Italian suede penny loafers with supple leather lining.',
+      'Qo‘lda ishlangan yumshoq zamsha loferlar, ichki qismi tabiiy charm.',
     material_preset: 'suede',
   },
 ];
@@ -104,18 +104,41 @@ async function runSeed() {
   console.log('Checking existing products...');
   const { data: existing, error: fetchErr } = await supabase
     .from('products')
-    .select('name');
+    .select('id, name, price');
 
   if (fetchErr) {
     console.error('Failed to query products:', fetchErr.message);
     process.exit(1);
   }
 
-  const existingNames = new Set((existing || []).map((p) => p.name));
-  const toInsert = STARTER_PRODUCTS.filter((p) => !existingNames.has(p.name));
+  const oldUsdNames = [
+    'Essential White T-Shirt',
+    'Tailored Black Trousers',
+    'Black Suede Zip Jacket (Olimpiyka)',
+    'Champagne Wool Suit Blazer',
+    'Charcoal Suit Trousers',
+    'Minimalist White Sneakers',
+    'Espresso Suede Loafers',
+  ];
+
+  const toDeleteIds = (existing || [])
+    .filter((p) => oldUsdNames.includes(p.name))
+    .map((p) => p.id);
+
+  if (toDeleteIds.length > 0) {
+    await supabase.from('products').delete().in('id', toDeleteIds);
+    console.log(`Replaced ${toDeleteIds.length} old USD starter items.`);
+  }
+
+  const remainingNames = new Set(
+    (existing || [])
+      .filter((p) => !oldUsdNames.includes(p.name))
+      .map((p) => p.name)
+  );
+  const toInsert = STARTER_PRODUCTS.filter((p) => !remainingNames.has(p.name));
 
   if (toInsert.length === 0) {
-    console.log('All starter products already exist. Nothing to insert.');
+    console.log('All Uzbek starter products already exist. Nothing to insert.');
     process.exit(0);
   }
 
@@ -129,7 +152,7 @@ async function runSeed() {
     process.exit(1);
   }
 
-  console.log(`Seeded ${inserted.length} starter products successfully.`);
+  console.log(`Seeded ${inserted.length} Uzbek UZS starter products successfully.`);
   process.exit(0);
 }
 

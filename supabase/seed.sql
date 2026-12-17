@@ -1,85 +1,84 @@
 -- ============================================================
--- LookLab Starter Seed Data (Optional SQL Seed)
--- You can also run: cd backend && npm run seed
+-- LookLab Boshlang'ich Mahsulotlar (O'zbek so'mida)
 -- ============================================================
 
 INSERT INTO public.products (name, category, price, color_name, color_hex, sizes, image_url, description, material_preset)
 VALUES
   (
-    'Essential White T-Shirt',
+    'Oq Klassik Futbolka',
     'Tops',
-    29.00,
-    'Optic White',
+    290000,
+    'Oq',
     '#F5F5F0',
     '["XS","S","M","L","XL","XXL"]'::jsonb,
     'https://images.unsplash.com/photo-1521572163474-6864f9cf17ab?auto=format&fit=crop&w=800&q=80',
-    'Heavyweight 240gsm combed organic cotton crewneck tee with a tailored studio drape.',
+    '240gr zichlikdagi 100% organik paxtadan tikilgan yumshoq va qulay klassik futbolka.',
     'cotton'
   ),
   (
-    'Tailored Black Trousers',
+    'Qora Klassik Shim',
     'Bottoms',
-    75.00,
-    'Obsidian Black',
+    650000,
+    'Qora',
     '#1A1918',
     '["XS","S","M","L","XL","XXL"]'::jsonb,
     'https://images.unsplash.com/photo-1624378439575-d8705ad7ae80?auto=format&fit=crop&w=800&q=80',
-    'Relaxed-tapered wool-blend trousers with clean front pleats and pressed crease.',
+    'Jun aralash matodan tikilgan, zamonaviy bichimdagi klassik qora shim.',
     'wool'
   ),
   (
-    'Black Suede Zip Jacket (Olimpiyka)',
+    'Qora Zamsha Olimpiyka (Zip Kurtka)',
     'Outerwear',
-    135.00,
-    'Matte Black',
+    1150000,
+    'Mat Qora',
     '#22201E',
     '["XS","S","M","L","XL","XXL"]'::jsonb,
     'https://images.unsplash.com/photo-1551028719-00167b16eac5?auto=format&fit=crop&w=800&q=80',
-    'Minimalist luxury suede-touch zip-up olimpiyka jacket with stand collar and brushed metal zipper.',
+    'Minimalist hashamatli zamsha zamokli olimpiyka kurtkasi, tik yoqa va metall zamok bilan.',
     'suede'
   ),
   (
-    'Champagne Wool Suit Blazer',
+    'Qaymoqrang Jun Kostyum Pidjak',
     'Outerwear',
-    185.00,
-    'Warm Sand',
+    1650000,
+    'Qumrang',
     '#C8B8A2',
     '["XS","S","M","L","XL","XXL"]'::jsonb,
     'https://images.unsplash.com/photo-1507679799987-c73779587ccf?auto=format&fit=crop&w=800&q=80',
-    'Single-breasted structured atelier blazer crafted from Italian virgin wool.',
+    'Italiya junidan tikilgan bir tugmali tuzilmaviy atelye pidjagi.',
     'wool'
   ),
   (
-    'Charcoal Suit Trousers',
+    'Kulrang Kostyum Shimi',
     'Bottoms',
-    95.00,
-    'Warm Charcoal',
+    780000,
+    'To''q Kulrang',
     '#3A3632',
     '["XS","S","M","L","XL","XXL"]'::jsonb,
     'https://images.unsplash.com/photo-1473966968600-fa801b869a1a?auto=format&fit=crop&w=800&q=80',
-    'Classic tailored suit trousers designed to pair effortlessly with structured blazers.',
+    'Pidjaklar bilan mukammal uyg''unlashadigan klassik kostyum shimi.',
     'wool'
   ),
   (
-    'Minimalist White Sneakers',
+    'Oq Minimalist Krossovka',
     'Shoes',
-    110.00,
-    'Ivory White',
+    950000,
+    'Fil suyagi oq',
     '#F2EFE9',
     '["38","39","40","41","42","43","44","45"]'::jsonb,
     'https://images.unsplash.com/photo-1549298916-b41d501d3772?auto=format&fit=crop&w=800&q=80',
-    'Full-grain calfskin low-top court sneakers with tonal stitched cupsole.',
+    'Tabiiy charmdan ishlangan, kundalik va klassik obrazlar uchun oq krossovka.',
     'leather'
   ),
   (
-    'Espresso Suede Loafers',
+    'Jigarrang Zamsha Lofer',
     'Shoes',
-    145.00,
-    'Espresso Brown',
+    1250000,
+    'Espresso Jigarrang',
     '#4B3629',
     '["38","39","40","41","42","43","44","45"]'::jsonb,
     'https://images.unsplash.com/photo-1614252235316-8c857d38b5f4?auto=format&fit=crop&w=800&q=80',
-    'Hand-lasted Italian suede penny loafers with supple leather lining.',
+    'Qo''lda ishlangan yumshoq zamsha loferlar, ichki qismi tabiiy charm.',
     'suede'
   )
 ON CONFLICT DO NOTHING;

@@ -39,8 +39,8 @@ function getSession(userId) {
 }
 
 function formatPrice(value) {
-  const num = Number(value) || 0;
-  return `$${num.toFixed(2)}`;
+  const num = Math.round(Number(value) || 0);
+  return `${num.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ')} so'm`;
 }
 
 function formatItemsText(items, lang) {

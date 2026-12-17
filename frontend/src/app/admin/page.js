@@ -24,14 +24,16 @@ import {
   adminUpdateOrderStatus,
   adminUpdateProduct,
   adminUploadImage,
+  CATEGORY_LABELS,
   fetchProducts,
+  formatUZS,
 } from '../../lib/api';
 
 const EMPTY_FORM = {
   name: '',
   category: 'Tops',
   price: '',
-  color_name: 'Black',
+  color_name: 'Qora',
   color_hex: '#1C1917',
   sizes: 'XS, S, M, L, XL, XXL',
   image_url: '',
@@ -39,24 +41,37 @@ const EMPTY_FORM = {
   material_preset: 'cotton',
 };
 
+const ORDER_STATUS_LABELS = {
+  new: 'Yangi',
+  contacted: 'Aloqaga chiqildi',
+  completed: 'Yakunlandi',
+};
+
+const MATERIAL_LABELS = {
+  cotton: 'Paxta',
+  suede: 'Zamsha',
+  wool: 'Jun',
+  leather: 'Charm',
+};
+
 export default function AdminPage() {
   const [token, setToken] = useState('');
   const [checkingAuth, setCheckingAuth] = useState(true);
 
-  // Login form
+  // Kirish formasi
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [loginError, setLoginError] = useState('');
   const [loggingIn, setLoggingIn] = useState(false);
 
-  // Dashboard state
+  // Boshqaruv paneli holati
   const [activeTab, setActiveTab] = useState('products');
   const [products, setProducts] = useState([]);
   const [orders, setOrders] = useState([]);
   const [loadingData, setLoadingData] = useState(false);
   const [bannerError, setBannerError] = useState('');
 
-  // Product modal/form
+  // Mahsulot modal/formasi
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState(null);
   const [form, setForm] = useState(EMPTY_FORM);
@@ -81,7 +96,7 @@ export default function AdminPage() {
       setProducts(prods);
       setOrders(ords);
     } catch (err) {
-      setBannerError(err.message || 'Failed to load admin data');
+      setBannerError(err.message || 'Ma’lumotlarni yuklab bo‘lmadi');
     } finally {
       setLoadingData(false);
     }
@@ -102,7 +117,7 @@ export default function AdminPage() {
       window.localStorage.setItem('looklab-admin-token', res.token);
       setToken(res.token);
     } catch (err) {
-      setLoginError(err.message || 'Invalid credentials');
+      setLoginError(err.message || 'Login yoki parol noto‘g‘ri');
     } finally {
       setLoggingIn(false);
     }
@@ -127,7 +142,7 @@ export default function AdminPage() {
       name: product.name || '',
       category: product.category || 'Tops',
       price: String(product.price ?? ''),
-      color_name: product.color_name || 'Black',
+      color_name: product.color_name || 'Qora',
       color_hex: product.color_hex || '#1C1917',
       sizes: Array.isArray(product.sizes)
         ? product.sizes.join(', ')
@@ -148,7 +163,7 @@ export default function AdminPage() {
       const url = await adminUploadImage(token, file);
       setForm((prev) => ({ ...prev, image_url: url }));
     } catch (err) {
-      setBannerError(err.message || 'Image upload failed');
+      setBannerError(err.message || 'Rasm yuklab bo‘lmadi');
     } finally {
       setUploadingImage(false);
     }
@@ -178,19 +193,19 @@ export default function AdminPage() {
       }
       setShowForm(false);
     } catch (err) {
-      setBannerError(err.message || 'Could not save product');
+      setBannerError(err.message || 'Mahsulotni saqlab bo‘lmadi');
     } finally {
       setSavingProduct(false);
     }
   };
 
   const handleDeleteProduct = async (id) => {
-    if (!window.confirm('Delete this garment from the catalog?')) return;
+    if (!window.confirm('Ushbu kiyimni katalogdan o‘chirishni tasdiqlaysizmi?')) return;
     try {
       await adminDeleteProduct(token, id);
       setProducts((prev) => prev.filter((p) => p.id !== id));
     } catch (err) {
-      setBannerError(err.message || 'Could not delete product');
+      setBannerError(err.message || 'Mahsulotni o‘chirib bo‘lmadi');
     }
   };
 
@@ -199,17 +214,17 @@ export default function AdminPage() {
       const updated = await adminUpdateOrderStatus(token, id, status);
       setOrders((prev) => prev.map((o) => (o.id === id ? updated : o)));
     } catch (err) {
-      setBannerError(err.message || 'Could not update order status');
+      setBannerError(err.message || 'Buyurtma holatini yangilab bo‘lmadi');
     }
   };
 
   const handleDeleteOrder = async (id) => {
-    if (!window.confirm('Delete this order record?')) return;
+    if (!window.confirm('Ushbu buyurtma yozuvini o‘chirishni tasdiqlaysizmi?')) return;
     try {
       await adminDeleteOrder(token, id);
       setOrders((prev) => prev.filter((o) => o.id !== id));
     } catch (err) {
-      setBannerError(err.message || 'Could not delete order');
+      setBannerError(err.message || 'Buyurtmani o‘chirib bo‘lmadi');
     }
   };
 
@@ -233,9 +248,9 @@ export default function AdminPage() {
               <ShieldCheck className="h-5 w-5 text-champagne dark:text-champagne-dark" />
             </div>
             <div>
-              <h1 className="font-serif text-2xl font-semibold">Admin Atelier</h1>
+              <h1 className="font-serif text-2xl font-semibold">Admin Atelye</h1>
               <p className="text-xs text-charcoal/60 dark:text-cream/60">
-                Sign in with your LookLab admin credentials
+                LookLab boshqaruv paneliga kirish
               </p>
             </div>
           </div>
@@ -249,7 +264,7 @@ export default function AdminPage() {
           <div className="space-y-4">
             <div>
               <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-charcoal/70 dark:text-cream/70">
-                Username
+                Foydalanuvchi nomi
               </label>
               <input
                 type="text"
@@ -263,7 +278,7 @@ export default function AdminPage() {
 
             <div>
               <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-charcoal/70 dark:text-cream/70">
-                Password
+                Parol
               </label>
               <input
                 type="password"
@@ -283,7 +298,7 @@ export default function AdminPage() {
               {loggingIn ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
               ) : (
-                'Sign In'
+                'Kirish'
               )}
             </button>
           </div>
@@ -294,11 +309,11 @@ export default function AdminPage() {
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6">
-      {/* Header */}
+      {/* Sarlavha */}
       <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
         <div>
           <p className="text-xs font-semibold uppercase tracking-[0.2em] text-champagne dark:text-champagne-dark">
-            LookLab Management
+            LookLab Boshqaruvi
           </p>
           <h1 className="font-serif text-3xl font-semibold">Admin Panel</h1>
         </div>
@@ -310,7 +325,7 @@ export default function AdminPage() {
             className="flex items-center gap-1.5 rounded-xl border border-warm-border bg-white px-3.5 py-2 text-xs font-semibold transition hover:border-champagne dark:border-obsidian-border dark:bg-obsidian-card"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${loadingData ? 'animate-spin' : ''}`} />
-            Refresh
+            Yangilash
           </button>
 
           <button
@@ -319,7 +334,7 @@ export default function AdminPage() {
             className="flex items-center gap-1.5 rounded-xl border border-warm-border bg-white px-3.5 py-2 text-xs font-semibold text-red-600 transition hover:border-red-300 dark:border-obsidian-border dark:bg-obsidian-card dark:text-red-400"
           >
             <LogOut className="h-3.5 w-3.5" />
-            Logout
+            Chiqish
           </button>
         </div>
       </div>
@@ -330,7 +345,7 @@ export default function AdminPage() {
         </div>
       )}
 
-      {/* Tabs */}
+      {/* Bo'limlar */}
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <div className="flex gap-2">
           <button
@@ -343,7 +358,7 @@ export default function AdminPage() {
             }`}
           >
             <ShoppingBag className="h-4 w-4" />
-            Products ({products.length})
+            Mahsulotlar ({products.length})
           </button>
 
           <button
@@ -356,7 +371,7 @@ export default function AdminPage() {
             }`}
           >
             <Package className="h-4 w-4" />
-            Orders ({orders.length})
+            Buyurtmalar ({orders.length})
           </button>
         </div>
 
@@ -367,12 +382,12 @@ export default function AdminPage() {
             className="flex items-center gap-1.5 rounded-xl bg-charcoal px-4 py-2.5 text-xs font-semibold text-cream transition hover:bg-charcoal/90 dark:bg-champagne-dark dark:text-obsidian-bg"
           >
             <Plus className="h-4 w-4" />
-            Add Garment
+            Yangi kiyim qo‘shish
           </button>
         )}
       </div>
 
-      {/* PRODUCTS TAB */}
+      {/* MAHSULOTLAR BO'LIMI */}
       {activeTab === 'products' && (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
           {products.map((product) => (
@@ -397,18 +412,19 @@ export default function AdminPage() {
                 </div>
                 <div className="min-w-0 flex-1">
                   <span className="text-[10px] font-semibold uppercase tracking-wider text-champagne dark:text-champagne-dark">
-                    {product.category}
+                    {CATEGORY_LABELS[product.category] || product.category}
                   </span>
                   <h3 className="truncate text-sm font-semibold">{product.name}</h3>
                   <p className="mt-1 text-base font-bold">
-                    ${Number(product.price).toFixed(2)}
+                    {formatUZS(product.price)}
                   </p>
                   <p className="mt-1 flex items-center gap-1.5 text-xs text-charcoal/60 dark:text-cream/60">
                     <span
                       className="inline-block h-2.5 w-2.5 rounded-full border border-black/15"
                       style={{ backgroundColor: product.color_hex || '#1C1917' }}
                     />
-                    {product.color_name} • {product.material_preset}
+                    {product.color_name} •{' '}
+                    {MATERIAL_LABELS[product.material_preset] || product.material_preset}
                   </p>
                 </div>
               </div>
@@ -420,7 +436,7 @@ export default function AdminPage() {
                   className="flex items-center gap-1 rounded-lg border border-warm-border px-3 py-1.5 text-xs font-medium hover:border-champagne dark:border-obsidian-border"
                 >
                   <Edit3 className="h-3.5 w-3.5" />
-                  Edit
+                  Tahrirlash
                 </button>
                 <button
                   type="button"
@@ -428,7 +444,7 @@ export default function AdminPage() {
                   className="flex items-center gap-1 rounded-lg border border-red-200 px-3 py-1.5 text-xs font-medium text-red-600 hover:bg-red-50 dark:border-red-900/40 dark:text-red-400 dark:hover:bg-red-950/30"
                 >
                   <Trash2 className="h-3.5 w-3.5" />
-                  Delete
+                  O‘chirish
                 </button>
               </div>
             </div>
@@ -436,12 +452,12 @@ export default function AdminPage() {
         </div>
       )}
 
-      {/* ORDERS TAB */}
+      {/* BUYURTMALAR BO'LIMI */}
       {activeTab === 'orders' && (
         <div className="space-y-4">
           {orders.length === 0 ? (
             <div className="rounded-2xl border border-warm-border bg-white p-12 text-center text-sm text-charcoal/60 dark:border-obsidian-border dark:bg-obsidian-card dark:text-cream/60">
-              No confirmed orders yet. Orders confirmed via @loklab_bot will appear here.
+              Hozircha tasdiqlangan buyurtmalar yo‘q. @loklab_bot orqali tasdiqlangan zakazlar shu yerda ko‘rinadi.
             </div>
           ) : (
             orders.map((order) => (
@@ -456,17 +472,17 @@ export default function AdminPage() {
                         {order.order_code}
                       </span>
                       <span className="rounded-full bg-beige px-2.5 py-0.5 text-[11px] font-semibold uppercase dark:bg-obsidian-bg">
-                        {order.status}
+                        {ORDER_STATUS_LABELS[order.status] || order.status}
                       </span>
                       <span className="text-xs text-charcoal/60 dark:text-cream/60">
                         {order.language?.toUpperCase()}
                       </span>
                     </div>
                     <p className="mt-1 text-sm font-medium">
-                      Telegram: {order.telegram_username || 'N/A'} (ID: {order.telegram_user_id})
+                      Telegram: {order.telegram_username || 'Mavjud emas'} (ID: {order.telegram_user_id})
                     </p>
                     <p className="mt-0.5 text-xs text-charcoal/70 dark:text-cream/70">
-                      Address: {order.address} • Est: {order.delivery_estimate}
+                      Manzil: {order.address} • Taxminiy vaqt: {order.delivery_estimate}
                     </p>
                   </div>
 
@@ -476,15 +492,15 @@ export default function AdminPage() {
                       onChange={(e) => handleOrderStatus(order.id, e.target.value)}
                       className="rounded-xl border border-warm-border bg-cream px-3 py-1.5 text-xs font-semibold dark:border-obsidian-border dark:bg-obsidian-bg"
                     >
-                      <option value="new">New</option>
-                      <option value="contacted">Contacted</option>
-                      <option value="completed">Completed</option>
+                      <option value="new">Yangi</option>
+                      <option value="contacted">Aloqaga chiqildi</option>
+                      <option value="completed">Yakunlandi</option>
                     </select>
                     <button
                       type="button"
                       onClick={() => handleDeleteOrder(order.id)}
                       className="rounded-xl border border-red-200 p-2 text-red-600 hover:bg-red-50 dark:border-red-900/40 dark:text-red-400"
-                      title="Delete order"
+                      title="Buyurtmani o‘chirish"
                     >
                       <Trash2 className="h-4 w-4" />
                     </button>
@@ -498,16 +514,16 @@ export default function AdminPage() {
                       className="flex items-center justify-between text-xs"
                     >
                       <span>
-                        {item.name} — Size <strong>{item.size}</strong> × {item.quantity}
+                        {item.name} — Razmer <strong>{item.size}</strong> × {item.quantity}
                       </span>
                       <span className="font-semibold">
-                        ${Number(item.subtotal || item.price * item.quantity).toFixed(2)}
+                        {formatUZS(item.subtotal || item.price * item.quantity)}
                       </span>
                     </div>
                   ))}
                   <div className="flex items-center justify-between border-t border-warm-border pt-2 text-sm font-bold dark:border-obsidian-border">
-                    <span>Total</span>
-                    <span>${Number(order.total_price).toFixed(2)}</span>
+                    <span>Jami summa</span>
+                    <span>{formatUZS(order.total_price)}</span>
                   </div>
                 </div>
               </div>
@@ -516,13 +532,13 @@ export default function AdminPage() {
         </div>
       )}
 
-      {/* ADD / EDIT PRODUCT MODAL */}
+      {/* MAHSULOT QO'SHISH / TAHRIRLASH MODALI */}
       {showForm && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm">
           <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-3xl border border-warm-border bg-white p-6 shadow-2xl dark:border-obsidian-border dark:bg-obsidian-card">
             <div className="mb-4 flex items-center justify-between">
               <h2 className="font-serif text-2xl font-semibold">
-                {editingId ? 'Edit Garment' : 'Add New Garment'}
+                {editingId ? 'Kiyimni tahrirlash' : 'Yangi kiyim qo‘shish'}
               </h2>
               <button
                 type="button"
@@ -536,13 +552,14 @@ export default function AdminPage() {
             <form onSubmit={handleSaveProduct} className="space-y-4">
               <div>
                 <label className="mb-1 block text-xs font-semibold uppercase tracking-wider">
-                  Name
+                  Nomi
                 </label>
                 <input
                   type="text"
                   required
                   value={form.name}
                   onChange={(e) => setForm({ ...form, name: e.target.value })}
+                  placeholder="Masalan: Qora Zamsha Olimpiyka"
                   className="w-full rounded-xl border border-warm-border bg-cream/50 px-3.5 py-2 text-sm dark:border-obsidian-border dark:bg-obsidian-bg"
                 />
               </div>
@@ -550,31 +567,32 @@ export default function AdminPage() {
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="mb-1 block text-xs font-semibold uppercase tracking-wider">
-                    Category
+                    Kategoriya
                   </label>
                   <select
                     value={form.category}
                     onChange={(e) => setForm({ ...form, category: e.target.value })}
                     className="w-full rounded-xl border border-warm-border bg-cream/50 px-3 py-2 text-sm dark:border-obsidian-border dark:bg-obsidian-bg"
                   >
-                    <option value="Tops">Tops</option>
-                    <option value="Outerwear">Outerwear</option>
-                    <option value="Bottoms">Bottoms</option>
-                    <option value="Shoes">Shoes</option>
+                    <option value="Tops">Futbolka / Ko‘ylak</option>
+                    <option value="Outerwear">Kurtka / Kostyum</option>
+                    <option value="Bottoms">Shimlar</option>
+                    <option value="Shoes">Poyabzal</option>
                   </select>
                 </div>
 
                 <div>
                   <label className="mb-1 block text-xs font-semibold uppercase tracking-wider">
-                    Price (USD)
+                    Narxi (so‘m)
                   </label>
                   <input
                     type="number"
-                    step="0.01"
+                    step="1000"
                     min="0"
                     required
                     value={form.price}
                     onChange={(e) => setForm({ ...form, price: e.target.value })}
+                    placeholder="450000"
                     className="w-full rounded-xl border border-warm-border bg-cream/50 px-3.5 py-2 text-sm dark:border-obsidian-border dark:bg-obsidian-bg"
                   />
                 </div>
@@ -583,7 +601,7 @@ export default function AdminPage() {
               <div className="grid grid-cols-3 gap-3">
                 <div>
                   <label className="mb-1 block text-xs font-semibold uppercase tracking-wider">
-                    Color Name
+                    Rang nomi
                   </label>
                   <input
                     type="text"
@@ -597,7 +615,7 @@ export default function AdminPage() {
 
                 <div>
                   <label className="mb-1 block text-xs font-semibold uppercase tracking-wider">
-                    Color Hex
+                    Rang kodi
                   </label>
                   <input
                     type="color"
@@ -611,7 +629,7 @@ export default function AdminPage() {
 
                 <div>
                   <label className="mb-1 block text-xs font-semibold uppercase tracking-wider">
-                    Material
+                    Mato turi
                   </label>
                   <select
                     value={form.material_preset}
@@ -620,17 +638,17 @@ export default function AdminPage() {
                     }
                     className="w-full rounded-xl border border-warm-border bg-cream/50 px-3 py-2 text-sm dark:border-obsidian-border dark:bg-obsidian-bg"
                   >
-                    <option value="cotton">Cotton</option>
-                    <option value="suede">Suede</option>
-                    <option value="wool">Wool</option>
-                    <option value="leather">Leather</option>
+                    <option value="cotton">Paxta</option>
+                    <option value="suede">Zamsha</option>
+                    <option value="wool">Jun</option>
+                    <option value="leather">Charm</option>
                   </select>
                 </div>
               </div>
 
               <div>
                 <label className="mb-1 block text-xs font-semibold uppercase tracking-wider">
-                  Sizes (comma-separated)
+                  Razmerlar (vergul bilan ajrating)
                 </label>
                 <input
                   type="text"
@@ -642,7 +660,7 @@ export default function AdminPage() {
 
               <div>
                 <label className="mb-1 block text-xs font-semibold uppercase tracking-wider">
-                  Image URL or Upload to Supabase Storage
+                  Rasm havolasi yoki yuklash
                 </label>
                 <div className="flex gap-2">
                   <input
@@ -660,7 +678,7 @@ export default function AdminPage() {
                     ) : (
                       <Upload className="h-4 w-4" />
                     )}
-                    <span>Upload</span>
+                    <span>Yuklash</span>
                     <input
                       type="file"
                       accept="image/*"
@@ -673,7 +691,7 @@ export default function AdminPage() {
 
               <div>
                 <label className="mb-1 block text-xs font-semibold uppercase tracking-wider">
-                  Description
+                  Tavsif
                 </label>
                 <textarea
                   rows={3}
@@ -681,6 +699,7 @@ export default function AdminPage() {
                   onChange={(e) =>
                     setForm({ ...form, description: e.target.value })
                   }
+                  placeholder="Kiyim matosi va bichimi haqida qisqacha..."
                   className="w-full rounded-xl border border-warm-border bg-cream/50 px-3.5 py-2 text-sm dark:border-obsidian-border dark:bg-obsidian-bg"
                 />
               </div>
@@ -695,7 +714,7 @@ export default function AdminPage() {
                 ) : (
                   <CheckCircle2 className="h-4 w-4" />
                 )}
-                {editingId ? 'Save Changes' : 'Create Product'}
+                {editingId ? 'O‘zgarishlarni saqlash' : 'Mahsulotni qo‘shish'}
               </button>
             </form>
           </div>

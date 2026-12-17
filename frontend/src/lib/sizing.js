@@ -2,13 +2,12 @@ export const CLOTHING_SIZES = ['XS', 'S', 'M', 'L', 'XL', 'XXL'];
 export const SHOE_SIZES = ['38', '39', '40', '41', '42', '43', '44', '45'];
 
 export function calculateRecommendedSize(gender, heightCm, weightKg) {
-  const h = Math.max(145, Math.min(210, Number(heightCm) || 175));
-  const w = Math.max(40, Math.min(150, Number(weightKg) || 70));
+  const h = Math.max(140, Math.min(215, Number(heightCm) || 175));
+  const w = Math.max(35, Math.min(160, Number(weightKg) || 70));
 
   const heightMeters = h / 100;
   const bmi = w / (heightMeters * heightMeters);
 
-  // Weighted frame index combining height and weight
   let score = 0;
 
   if (gender === 'female') {
@@ -25,14 +24,14 @@ export function calculateRecommendedSize(gender, heightCm, weightKg) {
   else if (score < 50) size = 'XL';
   else size = 'XXL';
 
-  // Recommended EU shoe size approximation from height + gender
-  const rawShoe = gender === 'female' ? 36 + (h - 155) * 0.16 : 39 + (h - 168) * 0.18;
+  const rawShoe =
+    gender === 'female' ? 36 + (h - 155) * 0.16 : 39 + (h - 168) * 0.18;
   const clampedShoe = Math.max(38, Math.min(45, Math.round(rawShoe)));
 
-  let fitNote = 'Balanced tailored fit';
-  if (bmi < 19.5) fitNote = 'Slim / lean frame';
-  else if (bmi >= 25.5 && bmi < 29) fitNote = 'Athletic / broader build';
-  else if (bmi >= 29) fitNote = 'Relaxed / structured comfort fit';
+  let fitNote = 'Muvozanatli klassik bichim';
+  if (bmi < 19.5) fitNote = 'Ingichka / ixcham qomat';
+  else if (bmi >= 25.5 && bmi < 29) fitNote = 'Atletik / kengroq yelka';
+  else if (bmi >= 29) fitNote = 'Erkin / qulay bichim';
 
   return {
     size,

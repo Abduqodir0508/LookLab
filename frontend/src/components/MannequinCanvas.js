@@ -1,9 +1,33 @@
 'use client';
 
-import { useEffect, useMemo, useRef } from 'react';
-import { Canvas, useFrame, useThree } from '@react-three/fiber';
-import { ContactShadows, Environment, OrbitControls } from '@react-three/drei';
+import React, { Component, Suspense, useEffect, useMemo, useRef } from 'react';
+import { Canvas, useFrame, useLoader, useThree } from '@react-three/fiber';
+import {
+  ContactShadows,
+  Environment,
+  OrbitControls,
+  useAnimations,
+} from '@react-three/drei';
 import * as THREE from 'three';
+import { FBXLoader } from 'three/examples/jsm/loaders/FBXLoader';
+
+class ModelErrorBoundary extends Component {
+  constructor(props) {
+    super(props);
+    this.state = { hasError: false };
+  }
+
+  static getDerivedStateFromError() {
+    return { hasError: true };
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return this.props.fallback;
+    }
+    return this.props.children;
+  }
+}
 
 function getMaterialProps(preset, colorHex) {
   const color = colorHex || '#1C1917';
@@ -11,7 +35,7 @@ function getMaterialProps(preset, colorHex) {
     case 'suede':
       return { color, roughness: 0.92, metalness: 0.04 };
     case 'leather':
-      return { color, roughness: 0.38, metalness: 0.14 };
+      return { color, roughness: 0.36, metalness: 0.14 };
     case 'wool':
       return { color, roughness: 0.85, metalness: 0.03 };
     case 'cotton':
@@ -22,7 +46,7 @@ function getMaterialProps(preset, colorHex) {
 
 function CameraRig({ preset, presetTrigger, controlsRef }) {
   const { camera } = useThree();
-  const targetPos = useRef(new THREE.Vector3(0, 1.35, 3.6));
+  const targetPos = useRef(new THREE.Vector3(0.4, 1.35, 3.6));
   const animating = useRef(false);
 
   useEffect(() => {
@@ -30,7 +54,7 @@ function CameraRig({ preset, presetTrigger, controlsRef }) {
       front: new THREE.Vector3(0, 1.35, 3.6),
       side: new THREE.Vector3(3.5, 1.35, 0.2),
       back: new THREE.Vector3(0, 1.35, -3.6),
-      reset: new THREE.Vector3(0.7, 1.4, 3.5),
+      reset: new THREE.Vector3(0.55, 1.4, 3.55),
     };
     targetPos.current.copy(map[preset] || map.front);
     animating.current = true;
@@ -40,7 +64,10 @@ function CameraRig({ preset, presetTrigger, controlsRef }) {
     if (!animating.current) return;
     camera.position.lerp(targetPos.current, Math.min(1, delta * 5.5));
     if (controlsRef.current) {
-      controlsRef.current.target.lerp(new THREE.Vector3(0, 1.05, 0), Math.min(1, delta * 5.5));
+      controlsRef.current.target.lerp(
+        new THREE.Vector3(0, 0.98, 0),
+        Math.min(1, delta * 5.5)
+      );
       controlsRef.current.update();
     }
     if (camera.position.distanceTo(targetPos.current) < 0.02) {
@@ -51,56 +78,27 @@ function CameraRig({ preset, presetTrigger, controlsRef }) {
   return null;
 }
 
-function MannequinFigure({ gender, heightCm, weightKg, isWalking, equipped }) {
-  const rootRef = useRef();
-  const torsoRef = useRef();
-  const headRef = useRef();
-  const leftArmRef = useRef();
-  const rightArmRef = useRef();
-  const leftForearmRef = useRef();
-  const rightForearmRef = useRef();
-  const leftLegRef = useRef();
-  const rightLegRef = useRef();
-  const leftShinRef = useRef();
-  const rightShinRef = useRef();
+function computeBodyScales(gender, heightCm, weightKg) {
+  const h = Math.max(140, Math.min(215, Number(heightCm) || 175));
+  const w = Math.max(35, Math.min(160, Number(weightKg) || 70));
 
-  const dims = useMemo(() => {
-    const hScale = THREE.MathUtils.clamp((heightCm || 175) / 175, 0.86, 1.18);
-    const bmi = (weightKg || 70) / Math.pow((heightCm || 175) / 100, 2);
-    const wScale = THREE.MathUtils.clamp(0.78 + (bmi - 18) * 0.028, 0.78, 1.35);
+  const hScale = THREE.MathUtils.clamp(h / 175, 0.8, 1.23);
+  const bmi = w / Math.pow(h / 100, 2);
 
-    const isFemale = gender === 'female';
-    return {
-      hScale,
-      wScale,
-      shoulderHalf: (isFemale ? 0.19 : 0.23) * wScale,
-      chestWidth: (isFemale ? 0.16 : 0.195) * wScale,
-      chestDepth: (isFemale ? 0.12 : 0.13) * wScale,
-      waistWidth: (isFemale ? 0.12 : 0.15) * wScale,
-      hipWidth: (isFemale ? 0.175 : 0.16) * wScale,
-      armRadius: (isFemale ? 0.042 : 0.048) * Math.sqrt(wScale),
-      legRadius: (isFemale ? 0.062 : 0.066) * Math.sqrt(wScale),
-    };
-  }, [gender, heightCm, weightKg]);
+  // Clear visual difference between slim (e.g. 168cm/48kg -> BMI 17 -> ~0.81)
+  // and heavier/muscular build (e.g. 168cm/75kg -> BMI 26.6 -> ~1.16)
+  const baseWidth = THREE.MathUtils.clamp(0.76 + (bmi - 15.5) * 0.036, 0.76, 1.42);
+  const genderFactor = gender === 'female' ? 0.93 : 1.0;
 
-  const mannequinMat = useMemo(
-    () => ({
-      color: '#F4F1EC',
-      roughness: 0.42,
-      metalness: 0.04,
-    }),
-    []
-  );
+  return {
+    hScale,
+    wScaleX: baseWidth * genderFactor,
+    wScaleZ: baseWidth * (gender === 'female' ? 0.95 : 1.0),
+  };
+}
 
-  const jointMat = useMemo(
-    () => ({
-      color: '#E7E1D8',
-      roughness: 0.48,
-      metalness: 0.05,
-    }),
-    []
-  );
-
+function GarmentLayers({ equipped, isWalking }) {
+  const garmentGroupRef = useRef();
   const top = equipped?.Tops || null;
   const outerwear = equipped?.Outerwear || null;
   const bottoms = equipped?.Bottoms || null;
@@ -108,323 +106,314 @@ function MannequinFigure({ gender, heightCm, weightKg, isWalking, equipped }) {
 
   const isBlazer =
     outerwear &&
-    /blazer|suit|coat/i.test(`${outerwear.name} ${outerwear.description || ''}`);
+    /blazer|pidjak|kostyum|suit|coat/i.test(
+      `${outerwear.name} ${outerwear.description || ''}`
+    );
+
+  const topMat = top ? getMaterialProps(top.material_preset, top.color_hex) : null;
+  const outerMat = outerwear
+    ? getMaterialProps(outerwear.material_preset, outerwear.color_hex)
+    : null;
+  const bottomMat = bottoms
+    ? getMaterialProps(bottoms.material_preset, bottoms.color_hex)
+    : null;
+  const shoeMat = shoes
+    ? getMaterialProps(shoes.material_preset, shoes.color_hex)
+    : null;
 
   useFrame((state, delta) => {
-    const t = state.clock.getElapsedTime();
-    const speed = 5.4;
-
+    if (!garmentGroupRef.current) return;
     if (isWalking) {
-      const swing = Math.sin(t * speed) * 0.42;
-      const oppSwing = -swing;
-      const bob = Math.abs(Math.sin(t * speed)) * 0.032;
-
-      if (rootRef.current) {
-        rootRef.current.position.y = THREE.MathUtils.lerp(rootRef.current.position.y, bob, delta * 10);
-      }
-      if (torsoRef.current) {
-        torsoRef.current.rotation.y = Math.sin(t * speed) * 0.06;
-        torsoRef.current.rotation.z = Math.cos(t * speed) * 0.02;
-      }
-      if (leftLegRef.current && rightLegRef.current) {
-        leftLegRef.current.rotation.x = swing;
-        rightLegRef.current.rotation.x = oppSwing;
-      }
-      if (leftShinRef.current && rightShinRef.current) {
-        leftShinRef.current.rotation.x = Math.max(0, -swing * 0.85);
-        rightShinRef.current.rotation.x = Math.max(0, -oppSwing * 0.85);
-      }
-      if (leftArmRef.current && rightArmRef.current) {
-        leftArmRef.current.rotation.x = oppSwing * 0.75;
-        rightArmRef.current.rotation.x = swing * 0.75;
-      }
-      if (leftForearmRef.current && rightForearmRef.current) {
-        leftForearmRef.current.rotation.x = -0.25 + Math.max(0, oppSwing * 0.35);
-        rightForearmRef.current.rotation.x = -0.25 + Math.max(0, swing * 0.35);
-      }
-      if (headRef.current) {
-        headRef.current.rotation.y = -Math.sin(t * speed) * 0.03;
-      }
+      const t = state.clock.getElapsedTime();
+      garmentGroupRef.current.rotation.y = Math.sin(t * 5.2) * 0.04;
     } else {
-      // Smoothly return to relaxed studio pose
-      const lerpVal = Math.min(1, delta * 7);
-      if (rootRef.current) {
-        rootRef.current.position.y = THREE.MathUtils.lerp(rootRef.current.position.y, 0, lerpVal);
-      }
-      if (torsoRef.current) {
-        torsoRef.current.rotation.y = THREE.MathUtils.lerp(torsoRef.current.rotation.y, 0, lerpVal);
-        torsoRef.current.rotation.z = THREE.MathUtils.lerp(torsoRef.current.rotation.z, 0, lerpVal);
-      }
-      [leftLegRef, rightLegRef, leftShinRef, rightShinRef, leftArmRef, rightArmRef].forEach(
-        (ref) => {
-          if (ref.current) {
-            ref.current.rotation.x = THREE.MathUtils.lerp(ref.current.rotation.x, 0, lerpVal);
-          }
-        }
+      garmentGroupRef.current.rotation.y = THREE.MathUtils.lerp(
+        garmentGroupRef.current.rotation.y,
+        0,
+        delta * 6
       );
-      if (leftForearmRef.current && rightForearmRef.current) {
-        leftForearmRef.current.rotation.x = THREE.MathUtils.lerp(
-          leftForearmRef.current.rotation.x,
-          -0.08,
-          lerpVal
-        );
-        rightForearmRef.current.rotation.x = THREE.MathUtils.lerp(
-          rightForearmRef.current.rotation.x,
-          -0.08,
-          lerpVal
-        );
-      }
-      if (headRef.current) {
-        headRef.current.rotation.y = THREE.MathUtils.lerp(headRef.current.rotation.y, 0, lerpVal);
-      }
     }
   });
 
-  const topMat = top ? getMaterialProps(top.material_preset, top.color_hex) : null;
-  const outerMat = outerwear ? getMaterialProps(outerwear.material_preset, outerwear.color_hex) : null;
-  const bottomMat = bottoms ? getMaterialProps(bottoms.material_preset, bottoms.color_hex) : null;
-  const shoeMat = shoes ? getMaterialProps(shoes.material_preset, shoes.color_hex) : null;
+  return (
+    <group ref={garmentGroupRef}>
+      {/* Tops Layer */}
+      {top && (
+        <group position={[0, 1.18, 0]}>
+          <mesh castShadow receiveShadow>
+            <cylinderGeometry args={[0.178, 0.148, 0.48, 28]} />
+            <meshStandardMaterial {...topMat} transparent opacity={0.96} />
+          </mesh>
+          <mesh position={[-0.21, 0.16, 0]} rotation={[0, 0, 0.28]} castShadow>
+            <cylinderGeometry args={[0.055, 0.048, 0.18, 16]} />
+            <meshStandardMaterial {...topMat} />
+          </mesh>
+          <mesh position={[0.21, 0.16, 0]} rotation={[0, 0, -0.28]} castShadow>
+            <cylinderGeometry args={[0.055, 0.048, 0.18, 16]} />
+            <meshStandardMaterial {...topMat} />
+          </mesh>
+        </group>
+      )}
 
-  const hipX = dims.hipWidth * 0.52;
+      {/* Outerwear Layer */}
+      {outerwear && (
+        <group position={[0, 1.17, 0]}>
+          <mesh castShadow receiveShadow>
+            <cylinderGeometry args={[0.192, 0.164, 0.52, 28]} />
+            <meshStandardMaterial {...outerMat} />
+          </mesh>
+          <mesh position={[0, 0.27, 0]} castShadow>
+            <cylinderGeometry args={[0.082, 0.092, isBlazer ? 0.05 : 0.075, 20]} />
+            <meshStandardMaterial {...outerMat} />
+          </mesh>
+          {!isBlazer ? (
+            <mesh position={[0, 0.01, 0.178]} castShadow>
+              <boxGeometry args={[0.014, 0.48, 0.016]} />
+              <meshStandardMaterial color="#C8A97E" metalness={0.8} roughness={0.25} />
+            </mesh>
+          ) : (
+            <>
+              <mesh
+                position={[-0.048, 0.13, 0.175]}
+                rotation={[0, 0, -0.2]}
+                castShadow
+              >
+                <boxGeometry args={[0.045, 0.24, 0.018]} />
+                <meshStandardMaterial {...outerMat} />
+              </mesh>
+              <mesh
+                position={[0.048, 0.13, 0.175]}
+                rotation={[0, 0, 0.2]}
+                castShadow
+              >
+                <boxGeometry args={[0.045, 0.24, 0.018]} />
+                <meshStandardMaterial {...outerMat} />
+              </mesh>
+            </>
+          )}
+          <mesh position={[-0.23, 0.02, 0]} rotation={[0, 0, 0.14]} castShadow>
+            <cylinderGeometry args={[0.058, 0.044, 0.52, 16]} />
+            <meshStandardMaterial {...outerMat} />
+          </mesh>
+          <mesh position={[0.23, 0.02, 0]} rotation={[0, 0, -0.14]} castShadow>
+            <cylinderGeometry args={[0.058, 0.044, 0.52, 16]} />
+            <meshStandardMaterial {...outerMat} />
+          </mesh>
+        </group>
+      )}
+
+      {/* Bottoms Layer */}
+      {bottoms && (
+        <group>
+          <mesh position={[0, 0.88, 0]} castShadow receiveShadow>
+            <cylinderGeometry args={[0.152, 0.168, 0.18, 24]} />
+            <meshStandardMaterial {...bottomMat} />
+          </mesh>
+          <mesh position={[-0.09, 0.48, 0]} castShadow>
+            <cylinderGeometry args={[0.076, 0.056, 0.72, 20]} />
+            <meshStandardMaterial {...bottomMat} />
+          </mesh>
+          <mesh position={[0.09, 0.48, 0]} castShadow>
+            <cylinderGeometry args={[0.076, 0.056, 0.72, 20]} />
+            <meshStandardMaterial {...bottomMat} />
+          </mesh>
+        </group>
+      )}
+
+      {/* Shoes Layer */}
+      {shoes && (
+        <group>
+          <group position={[-0.095, 0.05, 0.04]}>
+            <mesh scale={[0.95, 0.62, 1.95]} castShadow>
+              <sphereGeometry args={[0.056, 18, 18]} />
+              <meshStandardMaterial {...shoeMat} />
+            </mesh>
+            <mesh position={[0, -0.028, 0.01]} castShadow>
+              <boxGeometry args={[0.095, 0.022, 0.21]} />
+              <meshStandardMaterial color="#EFECE6" roughness={0.5} />
+            </mesh>
+          </group>
+          <group position={[0.095, 0.05, 0.04]}>
+            <mesh scale={[0.95, 0.62, 1.95]} castShadow>
+              <sphereGeometry args={[0.056, 18, 18]} />
+              <meshStandardMaterial {...shoeMat} />
+            </mesh>
+            <mesh position={[0, -0.028, 0.01]} castShadow>
+              <boxGeometry args={[0.095, 0.022, 0.21]} />
+              <meshStandardMaterial color="#EFECE6" roughness={0.5} />
+            </mesh>
+          </group>
+        </group>
+      )}
+    </group>
+  );
+}
+
+function UploadedFBXMannequin({ gender, heightCm, weightKg, isWalking, equipped }) {
+  const fbxRaw = useLoader(FBXLoader, '/models/mannequin_male.fbx');
+  const rootRef = useRef();
+  const modelWrapRef = useRef();
+
+  const { scene, normScale, offset, bones } = useMemo(() => {
+    const cloned = fbxRaw.clone(true);
+
+    const matteWhite = new THREE.MeshStandardMaterial({
+      color: '#F4F1EC',
+      roughness: 0.42,
+      metalness: 0.05,
+    });
+
+    const foundBones = {};
+    cloned.traverse((obj) => {
+      if (obj.isMesh) {
+        obj.material = matteWhite;
+        obj.castShadow = true;
+        obj.receiveShadow = true;
+      }
+      if (obj.isBone) {
+        foundBones[obj.name.toLowerCase()] = obj;
+      }
+    });
+
+    const box = new THREE.Box3().setFromObject(cloned);
+    const size = new THREE.Vector3();
+    const center = new THREE.Vector3();
+    box.getSize(size);
+    box.getCenter(center);
+
+    const targetHeight = 1.75;
+    const scale = size.y > 0 ? targetHeight / size.y : 1;
+
+    return {
+      scene: cloned,
+      normScale: scale,
+      offset: new THREE.Vector3(-center.x * scale, -box.min.y * scale, -center.z * scale),
+      bones: foundBones,
+    };
+  }, [fbxRaw]);
+
+  const { actions, names } = useAnimations(fbxRaw.animations || [], modelWrapRef);
+
+  useEffect(() => {
+    if (!names || names.length === 0) return;
+    const firstClip = actions[names[0]];
+    if (!firstClip) return;
+    if (isWalking) {
+      firstClip.reset().fadeIn(0.25).play();
+    } else {
+      firstClip.fadeOut(0.25);
+    }
+  }, [isWalking, actions, names]);
+
+  const { hScale, wScaleX, wScaleZ } = useMemo(
+    () => computeBodyScales(gender, heightCm, weightKg),
+    [gender, heightCm, weightKg]
+  );
+
+  useFrame((state, delta) => {
+    if (!rootRef.current) return;
+
+    // Smoothly morph height & weight proportions while keeping feet on podium (y = 0)
+    rootRef.current.scale.x = THREE.MathUtils.lerp(
+      rootRef.current.scale.x,
+      wScaleX,
+      delta * 8
+    );
+    rootRef.current.scale.y = THREE.MathUtils.lerp(
+      rootRef.current.scale.y,
+      hScale,
+      delta * 8
+    );
+    rootRef.current.scale.z = THREE.MathUtils.lerp(
+      rootRef.current.scale.z,
+      wScaleZ,
+      delta * 8
+    );
+
+    const hasEmbeddedAnim = names && names.length > 0;
+    const t = state.clock.getElapsedTime();
+    const speed = 5.2;
+
+    if (isWalking) {
+      rootRef.current.position.y = Math.abs(Math.sin(t * speed)) * 0.025;
+      if (!hasEmbeddedAnim) {
+        rootRef.current.rotation.y = Math.sin(t * speed) * 0.05;
+        // Animate skeletal bones if present in FBX
+        const swing = Math.sin(t * speed) * 0.35;
+        Object.entries(bones).forEach(([bName, bone]) => {
+          if (bName.includes('leftupleg') || bName.includes('thigh_l')) {
+            bone.rotation.x = swing;
+          } else if (bName.includes('rightupleg') || bName.includes('thigh_r')) {
+            bone.rotation.x = -swing;
+          } else if (bName.includes('leftarm') || bName.includes('upperarm_l')) {
+            bone.rotation.x = -swing * 0.65;
+          } else if (bName.includes('rightarm') || bName.includes('upperarm_r')) {
+            bone.rotation.x = swing * 0.65;
+          }
+        });
+      }
+    } else {
+      rootRef.current.position.y = THREE.MathUtils.lerp(
+        rootRef.current.position.y,
+        0,
+        delta * 8
+      );
+      rootRef.current.rotation.y = THREE.MathUtils.lerp(
+        rootRef.current.rotation.y,
+        0,
+        delta * 8
+      );
+    }
+  });
 
   return (
-    <group ref={rootRef} scale={[1, dims.hScale, 1]}>
-      {/* Pelvis / Hips */}
-      <group position={[0, 0.92, 0]}>
-        <mesh castShadow receiveShadow>
-          <cylinderGeometry args={[dims.waistWidth * 0.92, dims.hipWidth, 0.22, 24]} />
-          <meshStandardMaterial {...(bottomMat || mannequinMat)} />
-        </mesh>
-
-        {/* Torso + Upper Body */}
-        <group ref={torsoRef} position={[0, 0.11, 0]}>
-          {/* Waist -> Chest Torso */}
-          <mesh position={[0, 0.24, 0]} castShadow receiveShadow>
-            <cylinderGeometry args={[dims.chestWidth, dims.waistWidth * 0.92, 0.48, 28]} />
-            <meshStandardMaterial {...mannequinMat} />
-          </mesh>
-
-          {/* Top Garment Layer */}
-          {top && (
-            <mesh position={[0, 0.24, 0]} castShadow receiveShadow>
-              <cylinderGeometry
-                args={[dims.chestWidth * 1.055, dims.waistWidth * 0.99, 0.5, 28]}
-              />
-              <meshStandardMaterial {...topMat} />
-            </mesh>
-          )}
-
-          {/* Outerwear Layer (Olimpiyka Zip Jacket or Suit Blazer) */}
-          {outerwear && (
-            <group>
-              <mesh position={[0, 0.23, 0]} castShadow receiveShadow>
-                <cylinderGeometry
-                  args={[dims.chestWidth * 1.11, dims.waistWidth * 1.07, 0.54, 28]}
-                />
-                <meshStandardMaterial {...outerMat} />
-              </mesh>
-              {/* Stand Collar for Zip Jacket / Blazer Collar */}
-              <mesh position={[0, 0.51, 0]} castShadow>
-                <cylinderGeometry
-                  args={[0.078, 0.088, isBlazer ? 0.05 : 0.075, 20]}
-                />
-                <meshStandardMaterial {...outerMat} />
-              </mesh>
-              {/* Metallic Zipper or Blazer Lapel Accent */}
-              {!isBlazer ? (
-                <mesh position={[0, 0.24, dims.chestWidth * 0.92]} castShadow>
-                  <boxGeometry args={[0.014, 0.48, 0.015]} />
-                  <meshStandardMaterial color="#C8A97E" metalness={0.8} roughness={0.25} />
-                </mesh>
-              ) : (
-                <>
-                  <mesh
-                    position={[-0.045, 0.37, dims.chestWidth * 0.88]}
-                    rotation={[0, 0, -0.22]}
-                    castShadow
-                  >
-                    <boxGeometry args={[0.045, 0.24, 0.018]} />
-                    <meshStandardMaterial {...outerMat} />
-                  </mesh>
-                  <mesh
-                    position={[0.045, 0.37, dims.chestWidth * 0.88]}
-                    rotation={[0, 0, 0.22]}
-                    castShadow
-                  >
-                    <boxGeometry args={[0.045, 0.24, 0.018]} />
-                    <meshStandardMaterial {...outerMat} />
-                  </mesh>
-                </>
-              )}
-            </group>
-          )}
-
-          {/* Neck & Head */}
-          <group ref={headRef} position={[0, 0.5, 0]}>
-            <mesh position={[0, 0.05, 0]} castShadow>
-              <cylinderGeometry args={[0.052, 0.06, 0.12, 18]} />
-              <meshStandardMaterial {...mannequinMat} />
-            </mesh>
-            <mesh position={[0, 0.19, 0]} scale={[0.88, 1.08, 0.95]} castShadow>
-              <sphereGeometry args={[0.105, 28, 28]} />
-              <meshStandardMaterial {...mannequinMat} />
-            </mesh>
-          </group>
-
-          {/* Left Arm */}
-          <group ref={leftArmRef} position={[-dims.shoulderHalf, 0.43, 0]} rotation={[0, 0, 0.08]}>
-            {/* Shoulder Joint */}
-            <mesh castShadow>
-              <sphereGeometry args={[dims.armRadius * 1.15, 18, 18]} />
-              <meshStandardMaterial {...(outerMat || topMat || jointMat)} />
-            </mesh>
-            {/* Upper Arm */}
-            <mesh position={[0, -0.14, 0]} castShadow>
-              <cylinderGeometry args={[dims.armRadius, dims.armRadius * 0.88, 0.28, 18]} />
-              <meshStandardMaterial {...(outerMat || topMat || mannequinMat)} />
-            </mesh>
-            {/* Elbow + Forearm */}
-            <group ref={leftForearmRef} position={[0, -0.28, 0]} rotation={[-0.08, 0, 0]}>
-              <mesh castShadow>
-                <sphereGeometry args={[dims.armRadius * 0.9, 16, 16]} />
-                <meshStandardMaterial {...(outerMat || jointMat)} />
-              </mesh>
-              <mesh position={[0, -0.13, 0]} castShadow>
-                <cylinderGeometry args={[dims.armRadius * 0.84, dims.armRadius * 0.68, 0.26, 18]} />
-                <meshStandardMaterial {...(outerMat || mannequinMat)} />
-              </mesh>
-              {/* Wrist + Hand */}
-              <mesh position={[0, -0.28, 0]} scale={[0.8, 1.2, 0.6]} castShadow>
-                <sphereGeometry args={[dims.armRadius * 0.72, 14, 14]} />
-                <meshStandardMaterial {...mannequinMat} />
-              </mesh>
-            </group>
-          </group>
-
-          {/* Right Arm */}
-          <group ref={rightArmRef} position={[dims.shoulderHalf, 0.43, 0]} rotation={[0, 0, -0.08]}>
-            <mesh castShadow>
-              <sphereGeometry args={[dims.armRadius * 1.15, 18, 18]} />
-              <meshStandardMaterial {...(outerMat || topMat || jointMat)} />
-            </mesh>
-            <mesh position={[0, -0.14, 0]} castShadow>
-              <cylinderGeometry args={[dims.armRadius, dims.armRadius * 0.88, 0.28, 18]} />
-              <meshStandardMaterial {...(outerMat || topMat || mannequinMat)} />
-            </mesh>
-            <group ref={rightForearmRef} position={[0, -0.28, 0]} rotation={[-0.08, 0, 0]}>
-              <mesh castShadow>
-                <sphereGeometry args={[dims.armRadius * 0.9, 16, 16]} />
-                <meshStandardMaterial {...(outerMat || jointMat)} />
-              </mesh>
-              <mesh position={[0, -0.13, 0]} castShadow>
-                <cylinderGeometry args={[dims.armRadius * 0.84, dims.armRadius * 0.68, 0.26, 18]} />
-                <meshStandardMaterial {...(outerMat || mannequinMat)} />
-              </mesh>
-              <mesh position={[0, -0.28, 0]} scale={[0.8, 1.2, 0.6]} castShadow>
-                <sphereGeometry args={[dims.armRadius * 0.72, 14, 14]} />
-                <meshStandardMaterial {...mannequinMat} />
-              </mesh>
-            </group>
-          </group>
-        </group>
-
-        {/* Left Leg */}
-        <group ref={leftLegRef} position={[-hipX, -0.08, 0]}>
-          <mesh castShadow>
-            <sphereGeometry args={[dims.legRadius * 1.05, 18, 18]} />
-            <meshStandardMaterial {...(bottomMat || jointMat)} />
-          </mesh>
-          <mesh position={[0, -0.21, 0]} castShadow>
-            <cylinderGeometry
-              args={[
-                dims.legRadius * (bottoms ? 1.1 : 1),
-                dims.legRadius * (bottoms ? 0.94 : 0.82),
-                0.42,
-                20,
-              ]}
-            />
-            <meshStandardMaterial {...(bottomMat || mannequinMat)} />
-          </mesh>
-          <group ref={leftShinRef} position={[0, -0.42, 0]}>
-            <mesh castShadow>
-              <sphereGeometry args={[dims.legRadius * 0.86, 16, 16]} />
-              <meshStandardMaterial {...(bottomMat || jointMat)} />
-            </mesh>
-            <mesh position={[0, -0.2, 0]} castShadow>
-              <cylinderGeometry
-                args={[
-                  dims.legRadius * (bottoms ? 0.94 : 0.8),
-                  dims.legRadius * (bottoms ? 0.84 : 0.62),
-                  0.4,
-                  20,
-                ]}
-              />
-              <meshStandardMaterial {...(bottomMat || mannequinMat)} />
-            </mesh>
-            {/* Ankle + Foot / Shoe */}
-            <group position={[0, -0.42, 0.03]}>
-              <mesh scale={[0.9, 0.65, 1.9]} castShadow>
-                <sphereGeometry args={[dims.legRadius * (shoes ? 0.92 : 0.72), 18, 18]} />
-                <meshStandardMaterial {...(shoeMat || mannequinMat)} />
-              </mesh>
-              {shoes && (
-                <mesh position={[0, -0.032, 0.01]} castShadow>
-                  <boxGeometry args={[0.095, 0.024, 0.21]} />
-                  <meshStandardMaterial color="#EFECE6" roughness={0.5} />
-                </mesh>
-              )}
-            </group>
-          </group>
-        </group>
-
-        {/* Right Leg */}
-        <group ref={rightLegRef} position={[hipX, -0.08, 0]}>
-          <mesh castShadow>
-            <sphereGeometry args={[dims.legRadius * 1.05, 18, 18]} />
-            <meshStandardMaterial {...(bottomMat || jointMat)} />
-          </mesh>
-          <mesh position={[0, -0.21, 0]} castShadow>
-            <cylinderGeometry
-              args={[
-                dims.legRadius * (bottoms ? 1.1 : 1),
-                dims.legRadius * (bottoms ? 0.94 : 0.82),
-                0.42,
-                20,
-              ]}
-            />
-            <meshStandardMaterial {...(bottomMat || mannequinMat)} />
-          </mesh>
-          <group ref={rightShinRef} position={[0, -0.42, 0]}>
-            <mesh castShadow>
-              <sphereGeometry args={[dims.legRadius * 0.86, 16, 16]} />
-              <meshStandardMaterial {...(bottomMat || jointMat)} />
-            </mesh>
-            <mesh position={[0, -0.2, 0]} castShadow>
-              <cylinderGeometry
-                args={[
-                  dims.legRadius * (bottoms ? 0.94 : 0.8),
-                  dims.legRadius * (bottoms ? 0.84 : 0.62),
-                  0.4,
-                  20,
-                ]}
-              />
-              <meshStandardMaterial {...(bottomMat || mannequinMat)} />
-            </mesh>
-            <group position={[0, -0.42, 0.03]}>
-              <mesh scale={[0.9, 0.65, 1.9]} castShadow>
-                <sphereGeometry args={[dims.legRadius * (shoes ? 0.92 : 0.72), 18, 18]} />
-                <meshStandardMaterial {...(shoeMat || mannequinMat)} />
-              </mesh>
-              {shoes && (
-                <mesh position={[0, -0.032, 0.01]} castShadow>
-                  <boxGeometry args={[0.095, 0.024, 0.21]} />
-                  <meshStandardMaterial color="#EFECE6" roughness={0.5} />
-                </mesh>
-              )}
-            </group>
-          </group>
-        </group>
+    <group ref={rootRef} position={[0, 0, 0]}>
+      <group
+        ref={modelWrapRef}
+        position={[offset.x, offset.y, offset.z]}
+        scale={[normScale, normScale, normScale]}
+      >
+        <primitive object={scene} />
       </group>
+      <GarmentLayers equipped={equipped} isWalking={isWalking} />
+    </group>
+  );
+}
+
+function ProceduralFallbackMannequin({ gender, heightCm, weightKg, isWalking, equipped }) {
+  const rootRef = useRef();
+  const { hScale, wScaleX, wScaleZ } = useMemo(
+    () => computeBodyScales(gender, heightCm, weightKg),
+    [gender, heightCm, weightKg]
+  );
+
+  useFrame((state, delta) => {
+    if (!rootRef.current) return;
+    rootRef.current.scale.set(wScaleX, hScale, wScaleZ);
+    if (isWalking) {
+      const t = state.clock.getElapsedTime();
+      rootRef.current.position.y = Math.abs(Math.sin(t * 5.2)) * 0.025;
+      rootRef.current.rotation.y = Math.sin(t * 5.2) * 0.05;
+    } else {
+      rootRef.current.position.y = THREE.MathUtils.lerp(
+        rootRef.current.position.y,
+        0,
+        delta * 8
+      );
+    }
+  });
+
+  return (
+    <group ref={rootRef}>
+      <mesh position={[0, 1.05, 0]} castShadow>
+        <capsuleGeometry args={[0.16, 0.55, 16, 24]} />
+        <meshStandardMaterial color="#F4F1EC" roughness={0.42} />
+      </mesh>
+      <mesh position={[0, 1.62, 0]} castShadow>
+        <sphereGeometry args={[0.1, 24, 24]} />
+        <meshStandardMaterial color="#F4F1EC" roughness={0.42} />
+      </mesh>
+      <GarmentLayers equipped={equipped} isWalking={isWalking} />
     </group>
   );
 }
@@ -460,6 +449,16 @@ export default function MannequinCanvas({
 }) {
   const controlsRef = useRef();
 
+  const fallbackFigure = (
+    <ProceduralFallbackMannequin
+      gender={gender}
+      heightCm={heightCm}
+      weightKg={weightKg}
+      isWalking={isWalking}
+      equipped={equipped}
+    />
+  );
+
   return (
     <div className="relative h-full w-full min-h-[460px] lg:min-h-[600px]">
       <Canvas
@@ -469,24 +468,28 @@ export default function MannequinCanvas({
         gl={{ antialias: true }}
       >
         <color attach="background" args={[isDark ? '#161412' : '#F2ECE1']} />
-        <ambientLight intensity={isDark ? 0.55 : 0.72} />
+        <ambientLight intensity={isDark ? 0.58 : 0.75} />
         <directionalLight
           position={[3.5, 5, 4]}
-          intensity={isDark ? 1.2 : 1.35}
+          intensity={isDark ? 1.25 : 1.35}
           castShadow
           shadow-mapSize={[1024, 1024]}
         />
         <directionalLight position={[-3, 2.5, -2.5]} intensity={0.45} color="#EADAC3" />
 
-        <Environment preset="studio" environmentIntensity={0.4} />
+        <Environment preset="studio" environmentIntensity={0.42} />
 
-        <MannequinFigure
-          gender={gender}
-          heightCm={heightCm}
-          weightKg={weightKg}
-          isWalking={isWalking}
-          equipped={equipped}
-        />
+        <ModelErrorBoundary fallback={fallbackFigure}>
+          <Suspense fallback={fallbackFigure}>
+            <UploadedFBXMannequin
+              gender={gender}
+              heightCm={heightCm}
+              weightKg={weightKg}
+              isWalking={isWalking}
+              equipped={equipped}
+            />
+          </Suspense>
+        </ModelErrorBoundary>
 
         <StudioPodium isDark={isDark} />
 
@@ -505,7 +508,7 @@ export default function MannequinCanvas({
           maxDistance={5.2}
           minPolarAngle={Math.PI / 6}
           maxPolarAngle={Math.PI / 2 - 0.04}
-          target={[0, 1.05, 0]}
+          target={[0, 0.98, 0]}
         />
 
         <CameraRig

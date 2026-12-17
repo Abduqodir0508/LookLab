@@ -21,7 +21,7 @@ export default function Navbar() {
               LookLab
             </span>
             <span className="ml-2 hidden text-[11px] uppercase tracking-[0.2em] text-champagne dark:text-champagne-dark sm:inline">
-              3D Atelier
+              3D Atelye
             </span>
           </div>
         </Link>
@@ -31,7 +31,7 @@ export default function Navbar() {
             href="/"
             className="rounded-full px-3.5 py-1.5 text-sm font-medium text-charcoal/80 transition hover:bg-beige hover:text-charcoal dark:text-cream/80 dark:hover:bg-obsidian-card dark:hover:text-cream"
           >
-            3D Studio
+            3D Studiya
           </Link>
 
           <Link
@@ -45,7 +45,7 @@ export default function Navbar() {
           <button
             type="button"
             onClick={toggleTheme}
-            aria-label="Toggle Light/Dark Mode"
+            aria-label="Yorug‘ va qorong‘i rejimni almashtirish"
             className="flex h-9 w-9 items-center justify-center rounded-full border border-warm-border bg-white text-charcoal transition hover:border-champagne dark:border-obsidian-border dark:bg-obsidian-card dark:text-cream dark:hover:border-champagne-dark"
           >
             {theme === 'dark' ? (
@@ -61,7 +61,7 @@ export default function Navbar() {
             className="relative flex items-center gap-2 rounded-full border border-charcoal bg-charcoal px-4 py-2 text-xs font-medium uppercase tracking-wider text-cream transition hover:bg-charcoal/90 dark:border-champagne-dark dark:bg-champagne-dark dark:text-obsidian-bg dark:hover:bg-champagne"
           >
             <ShoppingBag className="h-4 w-4" />
-            <span>Cart</span>
+            <span>Savat</span>
             {totalCount > 0 && (
               <span className="flex h-5 min-w-[20px] items-center justify-center rounded-full bg-champagne px-1.5 text-[11px] font-semibold text-charcoal dark:bg-obsidian-bg dark:text-cream">
                 {totalCount}

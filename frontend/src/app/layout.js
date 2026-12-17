@@ -17,14 +17,14 @@ const cormorant = Cormorant_Garamond({
 });
 
 export const metadata = {
-  title: 'LookLab — 3D Virtual Fitting Room & Atelier',
+  title: 'LookLab — 3D Virtual Kiyinish Studiyasi',
   description:
-    'Luxury minimalist 3D virtual fitting room, smart sizing studio, and curated lookbook.',
+    'Hashamatli minimalist 3D virtual kiyinish xonasi, aqlli razmer tanlash va zamonaviy lookbook.',
 };
 
 export default function RootLayout({ children }) {
   return (
-    <html lang="en" className={`${inter.variable} ${cormorant.variable}`} suppressHydrationWarning>
+    <html lang="uz" className={`${inter.variable} ${cormorant.variable}`} suppressHydrationWarning>
       <body className="min-h-screen bg-cream font-sans text-charcoal antialiased dark:bg-obsidian-bg dark:text-cream">
         <ThemeProvider>
           <CartProvider>

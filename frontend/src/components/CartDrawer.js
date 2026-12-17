@@ -14,7 +14,7 @@ import {
   X,
 } from 'lucide-react';
 import { useCart } from '../context/CartContext';
-import { createCheckoutCode } from '../lib/api';
+import { CATEGORY_LABELS, createCheckoutCode, formatUZS } from '../lib/api';
 
 const BOT_URL = process.env.NEXT_PUBLIC_BOT_URL || 'https://t.me/loklab_bot';
 
@@ -54,7 +54,7 @@ export default function CartDrawer() {
       setCheckoutResult(res);
       clearCart();
     } catch (err) {
-      setError(err.message || 'Could not generate checkout code');
+      setError(err.message || 'Buyurtma kodini yaratib bo‘lmadi');
     } finally {
       setLoading(false);
     }
@@ -67,7 +67,7 @@ export default function CartDrawer() {
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch {
-      // Ignore clipboard errors
+      // Clipboard ruxsati bo'lmasa e'tiborsiz qoldirish
     }
   };
 
@@ -98,11 +98,12 @@ export default function CartDrawer() {
             <div className="flex items-center justify-between border-b border-warm-border px-6 py-4 dark:border-obsidian-border">
               <div className="flex items-center gap-2.5">
                 <ShoppingBag className="h-5 w-5 text-champagne dark:text-champagne-dark" />
-                <h2 className="font-serif text-xl font-semibold">Your Cart</h2>
+                <h2 className="font-serif text-xl font-semibold">Savatingiz</h2>
               </div>
               <button
                 type="button"
                 onClick={handleClose}
+                aria-label="Savatni yopish"
                 className="rounded-full p-1.5 text-charcoal/70 transition hover:bg-beige dark:text-cream/70 dark:hover:bg-obsidian-card"
               >
                 <X className="h-5 w-5" />
@@ -116,7 +117,7 @@ export default function CartDrawer() {
                     <Send className="h-5 w-5" />
                   </div>
                   <p className="text-xs font-semibold uppercase tracking-[0.2em] text-champagne dark:text-champagne-dark">
-                    Order Code Ready
+                    Buyurtma Kodi Tayyor
                   </p>
                   <div className="mt-3 flex items-center justify-center gap-2">
                     <span className="rounded-xl border border-warm-border bg-cream px-5 py-3 font-mono text-2xl font-bold tracking-wider text-charcoal dark:border-obsidian-border dark:bg-obsidian-bg dark:text-cream">
@@ -126,7 +127,7 @@ export default function CartDrawer() {
                       type="button"
                       onClick={handleCopy}
                       className="flex h-12 w-12 items-center justify-center rounded-xl border border-warm-border bg-beige text-charcoal transition hover:border-champagne dark:border-obsidian-border dark:bg-obsidian-bg dark:text-cream"
-                      title="Copy code"
+                      title="Kodni nusxalash"
                     >
                       {copied ? (
                         <Check className="h-5 w-5 text-emerald-600" />
@@ -151,8 +152,8 @@ export default function CartDrawer() {
 
                   <div className="mt-4 rounded-xl bg-beige/70 p-3 text-left text-xs text-charcoal/80 dark:bg-obsidian-bg dark:text-cream/80">
                     <div className="flex justify-between font-semibold">
-                      <span>Total Amount</span>
-                      <span>${Number(checkoutResult.total_price).toFixed(2)}</span>
+                      <span>Jami summa</span>
+                      <span>{formatUZS(checkoutResult.total_price)}</span>
                     </div>
                   </div>
 
@@ -162,7 +163,7 @@ export default function CartDrawer() {
                     rel="noreferrer"
                     className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl bg-charcoal px-5 py-3.5 text-sm font-semibold text-cream transition hover:bg-charcoal/90 dark:bg-champagne-dark dark:text-obsidian-bg dark:hover:bg-champagne"
                   >
-                    <span>Open t.me/loklab_bot</span>
+                    <span>t.me/loklab_bot botini ochish</span>
                     <ExternalLink className="h-4 w-4" />
                   </a>
 
@@ -171,15 +172,15 @@ export default function CartDrawer() {
                     onClick={() => setCheckoutResult(null)}
                     className="mt-3 text-xs font-medium text-charcoal/60 underline hover:text-charcoal dark:text-cream/60 dark:hover:text-cream"
                   >
-                    Back to shopping
+                    Xaridni davom ettirish
                   </button>
                 </div>
               ) : items.length === 0 ? (
                 <div className="flex h-64 flex-col items-center justify-center text-center">
                   <ShoppingBag className="mb-3 h-10 w-10 text-champagne/60" />
-                  <p className="font-serif text-lg font-medium">Your bag is empty</p>
+                  <p className="font-serif text-lg font-medium">Savatingiz bo‘sh</p>
                   <p className="mt-1 text-sm text-charcoal/60 dark:text-cream/60">
-                    Style your 3D mannequin and add items or a full look.
+                    3D manekenni kiyintiring va kiyimlarni savatga qo‘shing.
                   </p>
                 </div>
               ) : (
@@ -211,12 +212,13 @@ export default function CartDrawer() {
                               {item.name}
                             </h3>
                             <p className="mt-0.5 text-xs text-charcoal/60 dark:text-cream/60">
-                              {item.category} • Size {item.size}
+                              {CATEGORY_LABELS[item.category] || item.category} • Razmer {item.size}
                             </p>
                           </div>
                           <button
                             type="button"
                             onClick={() => removeItem(item.id, item.size)}
+                            aria-label="O‘chirish"
                             className="text-charcoal/40 transition hover:text-red-500 dark:text-cream/40"
                           >
                             <Trash2 className="h-4 w-4" />
@@ -245,7 +247,7 @@ export default function CartDrawer() {
                           </div>
 
                           <span className="text-sm font-semibold">
-                            ${(Number(item.price) * item.quantity).toFixed(2)}
+                            {formatUZS(Number(item.price) * item.quantity)}
                           </span>
                         </div>
                       </div>
@@ -265,10 +267,10 @@ export default function CartDrawer() {
 
                 <div className="mb-4 flex items-center justify-between">
                   <span className="text-sm text-charcoal/70 dark:text-cream/70">
-                    Total
+                    Jami summa
                   </span>
                   <span className="font-serif text-2xl font-semibold">
-                    ${totalPrice.toFixed(2)}
+                    {formatUZS(totalPrice)}
                   </span>
                 </div>
 
@@ -278,7 +280,7 @@ export default function CartDrawer() {
                   onClick={handleCheckout}
                   className="flex w-full items-center justify-center gap-2 rounded-xl bg-charcoal px-5 py-3.5 text-sm font-semibold text-cream transition hover:bg-charcoal/90 disabled:opacity-60 dark:bg-champagne-dark dark:text-obsidian-bg dark:hover:bg-champagne"
                 >
-                  {loading ? 'Generating Code...' : 'Zakaz qilish / Checkout'}
+                  {loading ? 'Kod yaratilmoqda...' : 'Zakaz qilish'}
                 </button>
               </div>
             )}

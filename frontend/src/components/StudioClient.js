@@ -36,7 +36,7 @@ import CameraTryOn from './CameraTryOn';
 const MannequinCanvas = dynamic(() => import('./MannequinCanvas'), {
   ssr: false,
   loading: () => (
-    <div className="flex h-full min-h-[460px] items-center justify-center bg-beige/60 dark:bg-obsidian-card">
+    <div className="flex h-full items-center justify-center bg-beige/60 dark:bg-obsidian-card">
       <div className="flex items-center gap-2 text-sm text-charcoal/70 dark:text-cream/70">
         <Loader2 className="h-5 w-5 animate-spin text-champagne" />
         <span>3D Studiya yuklanmoqda...</span>
@@ -74,7 +74,6 @@ export default function StudioClient() {
   const [weightKg, setWeightKg] = useState(72);
   const [heightInput, setHeightInput] = useState('175');
   const [weightInput, setWeightInput] = useState('72');
-  const [calculatingSize, setCalculatingSize] = useState(false);
   const [manualSize, setManualSize] = useState(null);
   const [shoeSize, setShoeSize] = useState('42');
 
@@ -137,15 +136,6 @@ export default function StudioClient() {
     [heightCm, weightKg]
   );
 
-  // O'lcham o'zgarganda qisqa hisoblash indikatori
-  useEffect(() => {
-    setCalculatingSize(true);
-    const timer = setTimeout(() => {
-      setCalculatingSize(false);
-    }, 220);
-    return () => clearTimeout(timer);
-  }, [heightCm, weightKg]);
-
   useEffect(() => {
     setShoeSize(recommendation.shoeSize);
   }, [recommendation.shoeSize]);
@@ -200,32 +190,42 @@ export default function StudioClient() {
     setPresetTrigger((n) => n + 1);
   };
 
-  // To'g'ridan-to'g'ri raqam kiritish boshqaruvi (bo'y)
+  // Bo'y kiritish (bo'sh qolsa NaN bo'lmaydi, blur'da 140-220 ga moslanadi)
   const handleHeightInputChange = (val) => {
     setHeightInput(val);
+    if (val === '') return;
     const parsed = Number(val);
-    if (!Number.isNaN(parsed) && parsed >= 140 && parsed <= 215) {
+    if (Number.isFinite(parsed) && parsed >= 140 && parsed <= 220) {
       setHeightCm(parsed);
     }
   };
 
   const handleHeightBlur = () => {
-    const clamped = Math.max(140, Math.min(215, Number(heightInput) || 175));
+    const parsed = Number(heightInput);
+    const clamped =
+      heightInput.trim() !== '' && Number.isFinite(parsed)
+        ? Math.max(140, Math.min(220, parsed))
+        : 175;
     setHeightCm(clamped);
     setHeightInput(String(clamped));
   };
 
-  // To'g'ridan-to'g'ri raqam kiritish boshqaruvi (vazn)
+  // Vazn kiritish (bo'sh qolsa NaN bo'lmaydi, blur'da 35-180 ga moslanadi)
   const handleWeightInputChange = (val) => {
     setWeightInput(val);
+    if (val === '') return;
     const parsed = Number(val);
-    if (!Number.isNaN(parsed) && parsed >= 35 && parsed <= 160) {
+    if (Number.isFinite(parsed) && parsed >= 35 && parsed <= 180) {
       setWeightKg(parsed);
     }
   };
 
   const handleWeightBlur = () => {
-    const clamped = Math.max(35, Math.min(160, Number(weightInput) || 72));
+    const parsed = Number(weightInput);
+    const clamped =
+      weightInput.trim() !== '' && Number.isFinite(parsed)
+        ? Math.max(35, Math.min(180, parsed))
+        : 72;
     setWeightKg(clamped);
     setWeightInput(String(clamped));
   };
@@ -246,7 +246,7 @@ export default function StudioClient() {
         <section className="lg:col-span-7">
           <div className="overflow-hidden rounded-3xl border border-warm-border bg-white shadow-sm dark:border-obsidian-border dark:bg-obsidian-card">
             {/* Yuqori Boshqaruv Paneli */}
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-warm-border px-5 py-3.5 dark:border-obsidian-border">
+            <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-warm-border px-4 py-3 dark:border-obsidian-border sm:px-5">
               <div className="flex items-center gap-2">
                 <button
                   type="button"
@@ -279,7 +279,7 @@ export default function StudioClient() {
               </div>
 
               {studioMode === '3d' && (
-                <div className="flex flex-wrap items-center gap-1.5">
+                <div className="flex flex-wrap items-center gap-1">
                   {CAMERA_PRESETS.map((preset) => (
                     <button
                       key={preset.key}
@@ -306,7 +306,7 @@ export default function StudioClient() {
                   <button
                     type="button"
                     onClick={() => setIsWalking((w) => !w)}
-                    className={`ml-1 flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition ${
+                    className={`ml-1 flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
                       isWalking
                         ? 'border-champagne bg-champagne text-charcoal dark:border-champagne-dark dark:bg-champagne-dark dark:text-obsidian-bg'
                         : 'border-warm-border text-charcoal hover:border-champagne dark:border-obsidian-border dark:text-cream'
@@ -320,7 +320,7 @@ export default function StudioClient() {
             </div>
 
             {/* 3D Sahna yoki Kamera Try-On */}
-            <div className="relative h-[470px] sm:h-[540px]">
+            <div className="relative h-[480px] sm:h-[540px]">
               {studioMode === '3d' ? (
                 <>
                   <MannequinCanvas
@@ -332,25 +332,18 @@ export default function StudioClient() {
                     isDark={theme === 'dark'}
                   />
 
-                  {/* Tavsiya etilgan razmer oynachasi */}
-                  <div className="pointer-events-none absolute left-4 top-4 rounded-2xl border border-warm-border bg-cream/90 px-3.5 py-2 backdrop-blur-md dark:border-obsidian-border dark:bg-obsidian-bg/90">
+                  {/* Tavsiya etilgan razmer oynachasi (alohida va ustma-ust tushmaydi) */}
+                  <div className="pointer-events-none absolute left-4 top-4 rounded-2xl border border-warm-border bg-cream/95 px-3.5 py-2.5 shadow-sm backdrop-blur-md dark:border-obsidian-border dark:bg-obsidian-bg/95">
                     <div className="flex items-center gap-2 text-xs">
-                      <Sparkles className="h-3.5 w-3.5 text-champagne dark:text-champagne-dark" />
-                      <span className="text-charcoal/70 dark:text-cream/70">
-                        Tavsiya etilgan razmer:
+                      <Sparkles className="h-3.5 w-3.5 flex-shrink-0 text-champagne dark:text-champagne-dark" />
+                      <span className="text-charcoal/75 dark:text-cream/75">
+                        Tavsiya etilgan:
                       </span>
-                      {calculatingSize ? (
-                        <span className="flex items-center gap-1 text-[11px] text-champagne">
-                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                          Hisoblanmoqda...
-                        </span>
-                      ) : (
-                        <span className="font-bold text-charcoal dark:text-cream">
-                          {recommendation.size}
-                        </span>
-                      )}
+                      <span className="rounded-md bg-charcoal px-2 py-0.5 text-[11px] font-bold text-cream dark:bg-champagne-dark dark:text-obsidian-bg">
+                        {recommendation.size}
+                      </span>
                     </div>
-                    <p className="mt-0.5 text-[11px] text-charcoal/60 dark:text-cream/60">
+                    <p className="mt-1 text-[11px] text-charcoal/60 dark:text-cream/60">
                       {recommendation.fitNote} • BMI {recommendation.bmi}
                     </p>
                   </div>
@@ -361,134 +354,139 @@ export default function StudioClient() {
             </div>
 
             {/* Bo'y va Vazn to'g'ridan-to'g'ri raqamda kiritish (slaydersiz) + Razmer tanlash */}
-            <div className="grid grid-cols-1 gap-5 border-t border-warm-border bg-cream/50 p-5 dark:border-obsidian-border dark:bg-obsidian-bg/40 sm:grid-cols-2">
-              {/* Bo'y (sm) */}
-              <div className="flex items-center justify-between gap-3 rounded-2xl border border-warm-border bg-white px-4 py-3 dark:border-obsidian-border dark:bg-obsidian-card">
-                <label
-                  htmlFor="height-input"
-                  className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-charcoal/80 dark:text-cream/80"
-                >
-                  <Ruler className="h-4 w-4 text-champagne dark:text-champagne-dark" />
-                  Bo&apos;y (sm)
-                </label>
-                <div className="flex items-center gap-1.5">
-                  <input
-                    id="height-input"
-                    type="number"
-                    min={140}
-                    max={215}
-                    value={heightInput}
-                    onChange={(e) => handleHeightInputChange(e.target.value)}
-                    onBlur={handleHeightBlur}
-                    placeholder="168"
-                    className="w-24 rounded-xl border border-warm-border bg-cream/60 px-3 py-1.5 text-right text-sm font-semibold outline-none transition focus:border-champagne dark:border-obsidian-border dark:bg-obsidian-bg dark:focus:border-champagne-dark"
-                  />
-                  <span className="text-xs font-medium text-charcoal/60 dark:text-cream/60">
-                    sm
-                  </span>
+            <div className="space-y-4 border-t border-warm-border bg-cream/50 p-4 dark:border-obsidian-border dark:bg-obsidian-bg/40 sm:p-5">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                {/* Bo'y (sm) */}
+                <div className="flex items-center justify-between gap-3 rounded-2xl border border-warm-border bg-white px-4 py-2.5 dark:border-obsidian-border dark:bg-obsidian-card">
+                  <label
+                    htmlFor="height-input"
+                    className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-charcoal/80 dark:text-cream/80"
+                  >
+                    <Ruler className="h-4 w-4 text-champagne dark:text-champagne-dark" />
+                    Bo&apos;y (sm)
+                  </label>
+                  <div className="flex items-center gap-1.5">
+                    <input
+                      id="height-input"
+                      type="number"
+                      min={140}
+                      max={220}
+                      value={heightInput}
+                      onChange={(e) => handleHeightInputChange(e.target.value)}
+                      onBlur={handleHeightBlur}
+                      placeholder="175"
+                      className="w-20 rounded-xl border border-warm-border bg-cream/60 px-2.5 py-1.5 text-right text-sm font-semibold outline-none transition focus:border-champagne dark:border-obsidian-border dark:bg-obsidian-bg dark:focus:border-champagne-dark"
+                    />
+                    <span className="text-xs font-medium text-charcoal/60 dark:text-cream/60">
+                      sm
+                    </span>
+                  </div>
+                </div>
+
+                {/* Vazn (kg) */}
+                <div className="flex items-center justify-between gap-3 rounded-2xl border border-warm-border bg-white px-4 py-2.5 dark:border-obsidian-border dark:bg-obsidian-card">
+                  <label
+                    htmlFor="weight-input"
+                    className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-charcoal/80 dark:text-cream/80"
+                  >
+                    <Weight className="h-4 w-4 text-champagne dark:text-champagne-dark" />
+                    Vazn (kg)
+                  </label>
+                  <div className="flex items-center gap-1.5">
+                    <input
+                      id="weight-input"
+                      type="number"
+                      min={35}
+                      max={180}
+                      value={weightInput}
+                      onChange={(e) => handleWeightInputChange(e.target.value)}
+                      onBlur={handleWeightBlur}
+                      placeholder="72"
+                      className="w-20 rounded-xl border border-warm-border bg-cream/60 px-2.5 py-1.5 text-right text-sm font-semibold outline-none transition focus:border-champagne dark:border-obsidian-border dark:bg-obsidian-bg dark:focus:border-champagne-dark"
+                    />
+                    <span className="text-xs font-medium text-charcoal/60 dark:text-cream/60">
+                      kg
+                    </span>
+                  </div>
                 </div>
               </div>
 
-              {/* Vazn (kg) */}
-              <div className="flex items-center justify-between gap-3 rounded-2xl border border-warm-border bg-white px-4 py-3 dark:border-obsidian-border dark:bg-obsidian-card">
-                <label
-                  htmlFor="weight-input"
-                  className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-charcoal/80 dark:text-cream/80"
-                >
-                  <Weight className="h-4 w-4 text-champagne dark:text-champagne-dark" />
-                  Vazn (kg)
-                </label>
-                <div className="flex items-center gap-1.5">
-                  <input
-                    id="weight-input"
-                    type="number"
-                    min={35}
-                    max={160}
-                    value={weightInput}
-                    onChange={(e) => handleWeightInputChange(e.target.value)}
-                    onBlur={handleWeightBlur}
-                    placeholder="50"
-                    className="w-24 rounded-xl border border-warm-border bg-cream/60 px-3 py-1.5 text-right text-sm font-semibold outline-none transition focus:border-champagne dark:border-obsidian-border dark:bg-obsidian-bg dark:focus:border-champagne-dark"
-                  />
-                  <span className="text-xs font-medium text-charcoal/60 dark:text-cream/60">
-                    kg
+              {/* Razmer tugmalari */}
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="mr-1 text-xs font-semibold uppercase tracking-wider text-charcoal/70 dark:text-cream/70">
+                    Razmer:
                   </span>
+                  {CLOTHING_SIZES.map((sz) => {
+                    const isSelected = activeClothingSize === sz;
+                    const isRec = recommendation.size === sz;
+                    return (
+                      <button
+                        key={sz}
+                        type="button"
+                        onClick={() =>
+                          setManualSize(sz === recommendation.size ? null : sz)
+                        }
+                        className={`flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold transition ${
+                          isSelected
+                            ? 'bg-charcoal text-cream dark:bg-champagne-dark dark:text-obsidian-bg'
+                            : 'border border-warm-border bg-white text-charcoal/80 hover:border-champagne dark:border-obsidian-border dark:bg-obsidian-card dark:text-cream/80'
+                        }`}
+                      >
+                        <span>{sz}</span>
+                        {isRec && (
+                          <span
+                            title="Tavsiya etilgan"
+                            className="text-[10px] text-champagne dark:text-champagne-dark"
+                          >
+                            ★
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
                 </div>
-              </div>
 
-              {/* Razmerni qo'lda tanlash */}
-              <div className="sm:col-span-2">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="mr-1 text-xs font-semibold uppercase tracking-wider text-charcoal/70 dark:text-cream/70">
-                      Razmer:
-                    </span>
-                    {CLOTHING_SIZES.map((sz) => {
-                      const isSelected = activeClothingSize === sz;
-                      const isRec = recommendation.size === sz;
-                      return (
-                        <button
-                          key={sz}
-                          type="button"
-                          onClick={() =>
-                            setManualSize(sz === recommendation.size ? null : sz)
-                          }
-                          className={`relative rounded-lg px-2.5 py-1 text-xs font-semibold transition ${
-                            isSelected
-                              ? 'bg-charcoal text-cream dark:bg-champagne-dark dark:text-obsidian-bg'
-                              : 'border border-warm-border bg-white text-charcoal/80 hover:border-champagne dark:border-obsidian-border dark:bg-obsidian-card dark:text-cream/80'
-                          }`}
-                        >
-                          {sz}
-                          {isRec && (
-                            <span className="ml-1 text-[9px] text-champagne dark:text-champagne-dark">
-                              ★
-                            </span>
-                          )}
-                        </button>
-                      );
-                    })}
-                  </div>
-
-                  <div className="flex items-center gap-2">
-                    <span className="text-xs font-semibold uppercase tracking-wider text-charcoal/70 dark:text-cream/70">
-                      Oyoq kiyim:
-                    </span>
-                    <select
-                      value={shoeSize}
-                      onChange={(e) => setShoeSize(e.target.value)}
-                      className="rounded-lg border border-warm-border bg-white px-2.5 py-1 text-xs font-semibold dark:border-obsidian-border dark:bg-obsidian-card"
-                    >
-                      {SHOE_SIZES.map((s) => (
-                        <option key={s} value={s}>
-                          {s}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
+                <div className="flex items-center gap-2">
+                  <span className="text-xs font-semibold uppercase tracking-wider text-charcoal/70 dark:text-cream/70">
+                    Oyoq kiyim:
+                  </span>
+                  <select
+                    value={shoeSize}
+                    onChange={(e) => setShoeSize(e.target.value)}
+                    className="rounded-lg border border-warm-border bg-white px-2.5 py-1 text-xs font-semibold dark:border-obsidian-border dark:bg-obsidian-card"
+                  >
+                    {SHOE_SIZES.map((s) => (
+                      <option key={s} value={s}>
+                        {s}
+                      </option>
+                    ))}
+                  </select>
                 </div>
               </div>
             </div>
           </div>
 
-          {/* Tanlangan Obraz (Look) Xulosasi */}
-          <div className="mt-5 rounded-3xl border border-warm-border bg-white p-5 shadow-sm dark:border-obsidian-border dark:bg-obsidian-card">
+          {/* Pastki ixcham Joriy Obraz qatori */}
+          <div className="mt-4 rounded-3xl border border-warm-border bg-white p-4 shadow-sm dark:border-obsidian-border dark:bg-obsidian-card sm:px-5 sm:py-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-champagne dark:text-champagne-dark">
-                  Joriy Obraz
-                </p>
-                <h3 className="font-serif text-xl font-semibold">
-                  {equippedList.length} ta kiyim tanlangan
-                </h3>
+              <div className="flex items-center gap-3">
+                <div>
+                  <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-champagne dark:text-champagne-dark">
+                    Joriy obraz
+                  </p>
+                  <p className="font-serif text-lg font-semibold leading-tight">
+                    {equippedList.length} ta kiyim
+                  </p>
+                </div>
               </div>
 
               <div className="flex items-center gap-4">
                 <div className="text-right">
-                  <p className="text-xs text-charcoal/60 dark:text-cream/60">
-                    Obraz narxi
+                  <p className="text-[11px] text-charcoal/60 dark:text-cream/60">
+                    Jami
                   </p>
-                  <p className="font-serif text-2xl font-semibold">
+                  <p className="font-serif text-xl font-semibold leading-tight">
                     {formatUZS(lookTotal)}
                   </p>
                 </div>
@@ -497,7 +495,7 @@ export default function StudioClient() {
                   type="button"
                   disabled={equippedList.length === 0}
                   onClick={() => addLook(equipped, activeClothingSize, shoeSize)}
-                  className="flex items-center gap-2 rounded-xl bg-charcoal px-4 py-3 text-xs font-semibold uppercase tracking-wider text-cream transition hover:bg-charcoal/90 disabled:opacity-40 dark:bg-champagne-dark dark:text-obsidian-bg dark:hover:bg-champagne"
+                  className="flex items-center gap-2 rounded-xl bg-charcoal px-4 py-2.5 text-xs font-semibold uppercase tracking-wider text-cream transition hover:bg-charcoal/90 disabled:opacity-40 dark:bg-champagne-dark dark:text-obsidian-bg dark:hover:bg-champagne"
                 >
                   <ShoppingBag className="h-4 w-4" />
                   To‘liq obrazni savatga
@@ -506,36 +504,31 @@ export default function StudioClient() {
             </div>
 
             {equippedList.length > 0 && (
-              <div className="mt-4 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+              <div className="mt-3 flex flex-wrap gap-2 border-t border-warm-border pt-3 dark:border-obsidian-border">
                 {['Tops', 'Outerwear', 'Bottoms', 'Shoes'].map((cat) => {
                   const item = equipped[cat];
                   if (!item) return null;
                   return (
                     <div
                       key={cat}
-                      className="flex items-center justify-between rounded-xl border border-warm-border bg-cream/60 px-3.5 py-2.5 dark:border-obsidian-border dark:bg-obsidian-bg/60"
+                      className="flex items-center gap-2 rounded-full border border-warm-border bg-cream/70 px-3 py-1 text-xs dark:border-obsidian-border dark:bg-obsidian-bg/70"
                     >
-                      <div className="flex min-w-0 items-center gap-2.5">
-                        <span
-                          className="h-3.5 w-3.5 flex-shrink-0 rounded-full border border-black/15"
-                          style={{ backgroundColor: item.color_hex || '#1C1917' }}
-                        />
-                        <div className="min-w-0">
-                          <p className="truncate text-xs font-semibold">{item.name}</p>
-                          <p className="text-[11px] text-charcoal/60 dark:text-cream/60">
-                            {CATEGORY_LABELS[cat] || cat} • {formatUZS(item.price)}
-                          </p>
-                        </div>
-                      </div>
+                      <span
+                        className="h-2.5 w-2.5 rounded-full border border-black/15"
+                        style={{ backgroundColor: item.color_hex || '#1C1917' }}
+                      />
+                      <span className="max-w-[140px] truncate font-medium">
+                        {item.name}
+                      </span>
                       <button
                         type="button"
                         onClick={() =>
                           setEquipped((prev) => ({ ...prev, [cat]: null }))
                         }
-                        className="ml-2 rounded-full p-1 text-charcoal/40 hover:bg-beige hover:text-charcoal dark:text-cream/40 dark:hover:bg-obsidian-card dark:hover:text-cream"
+                        className="text-charcoal/40 hover:text-charcoal dark:text-cream/40 dark:hover:text-cream"
                         title="Olib tashlash"
                       >
-                        <X className="h-3.5 w-3.5" />
+                        <X className="h-3 w-3" />
                       </button>
                     </div>
                   );
@@ -639,7 +632,7 @@ export default function StudioClient() {
                               {formatUZS(product.price)}
                             </span>
                           </div>
-                          <div className="mt-1 flex items-center gap-2 text-[11px] text-charcoal/65 dark:text-cream/65">
+                          <div className="mt-1 flex flex-wrap items-center gap-2 text-[11px] text-charcoal/65 dark:text-cream/65">
                             <span>{CATEGORY_LABELS[product.category] || product.category}</span>
                             <span>•</span>
                             <span className="flex items-center gap-1">
@@ -650,6 +643,10 @@ export default function StudioClient() {
                                 }}
                               />
                               {product.color_name}
+                            </span>
+                            <span>•</span>
+                            <span className="font-semibold text-charcoal/85 dark:text-cream/85">
+                              Razmer: {targetSize}
                             </span>
                           </div>
                         </div>
@@ -677,11 +674,10 @@ export default function StudioClient() {
                           <button
                             type="button"
                             onClick={() => addItem(product, targetSize)}
-                            className="flex items-center justify-center gap-1 rounded-xl bg-charcoal px-3 py-2 text-xs font-semibold text-cream transition hover:bg-charcoal/90 dark:border dark:border-obsidian-border dark:bg-obsidian-card dark:text-cream dark:hover:border-champagne-dark"
-                            title={`${targetSize} razmerni savatga qo‘shish`}
+                            className="flex items-center justify-center gap-1.5 rounded-xl bg-charcoal px-3.5 py-2 text-xs font-semibold text-cream transition hover:bg-charcoal/90 dark:border dark:border-obsidian-border dark:bg-obsidian-card dark:text-cream dark:hover:border-champagne-dark"
                           >
                             <ShoppingBag className="h-3.5 w-3.5" />
-                            <span>+{targetSize}</span>
+                            <span>Savatga</span>
                           </button>
                         </div>
                       </div>

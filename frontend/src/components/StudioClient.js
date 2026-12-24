@@ -71,9 +71,9 @@ export default function StudioClient() {
 
   // Maneken va o'lcham holati (faqat Erkak)
   const [heightCm, setHeightCm] = useState(175);
-  const [weightKg, setWeightKg] = useState(72);
+  const [weightKg, setWeightKg] = useState(70);
   const [heightInput, setHeightInput] = useState('175');
-  const [weightInput, setWeightInput] = useState('72');
+  const [weightInput, setWeightInput] = useState('70');
   const [manualSize, setManualSize] = useState(null);
   const [shoeSize, setShoeSize] = useState('42');
 
@@ -225,7 +225,7 @@ export default function StudioClient() {
     const clamped =
       weightInput.trim() !== '' && Number.isFinite(parsed)
         ? Math.max(35, Math.min(180, parsed))
-        : 72;
+        : 70;
     setWeightKg(clamped);
     setWeightInput(String(clamped));
   };
@@ -401,7 +401,7 @@ export default function StudioClient() {
                       value={weightInput}
                       onChange={(e) => handleWeightInputChange(e.target.value)}
                       onBlur={handleWeightBlur}
-                      placeholder="72"
+                      placeholder="70"
                       className="w-20 rounded-xl border border-warm-border bg-cream/60 px-2.5 py-1.5 text-right text-sm font-semibold outline-none transition focus:border-champagne dark:border-obsidian-border dark:bg-obsidian-bg dark:focus:border-champagne-dark"
                     />
                     <span className="text-xs font-medium text-charcoal/60 dark:text-cream/60">

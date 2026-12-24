@@ -17,6 +17,46 @@ const POSE_MODEL_URL =
 const SEGMENTER_MODEL_URL =
   'https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_segmenter/float16/latest/selfie_segmenter.tflite';
 
+/**
+ * Removes near-white studio backgrounds from a loaded garment image onto an offscreen canvas.
+ * Returns { source, usedChromaKey } where source is either a transparent offscreen canvas or the original img.
+ */
+function createTransparentCutout(img) {
+  try {
+    const offscreen = document.createElement('canvas');
+    offscreen.width = img.naturalWidth || img.width || 512;
+    offscreen.height = img.naturalHeight || img.height || 512;
+    const octx = offscreen.getContext('2d');
+    octx.drawImage(img, 0, 0, offscreen.width, offscreen.height);
+
+    const imgData = octx.getImageData(0, 0, offscreen.width, offscreen.height);
+    const data = imgData.data;
+
+    for (let i = 0; i < data.length; i += 4) {
+      const r = data[i];
+      const g = data[i + 1];
+      const b = data[i + 2];
+      const minChannel = Math.min(r, g, b);
+      const maxChannel = Math.max(r, g, b);
+      const saturation = maxChannel - minChannel;
+
+      // Remove bright neutral / near-white background pixels with soft edge feathering
+      if (minChannel > 232 && saturation < 24) {
+        data[i + 3] = 0;
+      } else if (minChannel > 205 && saturation < 28) {
+        const factor = (232 - minChannel) / (232 - 205);
+        data[i + 3] = Math.round(data[i + 3] * Math.max(0, Math.min(1, factor)));
+      }
+    }
+
+    octx.putImageData(imgData, 0, 0);
+    return { source: offscreen, usedChromaKey: true };
+  } catch {
+    // CORS tainted canvas fallback: render with multiply blend mode
+    return { source: img, usedChromaKey: false };
+  }
+}
+
 export default function CameraTryOn({ selectedGarment }) {
   const videoRef = useRef(null);
   const canvasRef = useRef(null);
@@ -24,30 +64,33 @@ export default function CameraTryOn({ selectedGarment }) {
   const rafRef = useRef(null);
   const poseRef = useRef(null);
   const segmenterRef = useRef(null);
-  const garmentImgRef = useRef(null);
+  const garmentCutoutRef = useRef(null);
   const smoothRef = useRef(null);
+  const lastSeenPoseRef = useRef(0);
+  const overlayAlphaRef = useRef(0);
 
   const [status, setStatus] = useState('initializing'); // initializing | ready | error
   const [errorMsg, setErrorMsg] = useState('');
   const [poseDetected, setPoseDetected] = useState(false);
   const [snapshotUrl, setSnapshotUrl] = useState('');
-  const [garmentImgLoaded, setGarmentImgLoaded] = useState(false);
 
-  // Load selected garment image with crossOrigin anonymous for canvas snapshot
+  // Load selected garment & strip white background into a transparent cutout
   useEffect(() => {
-    setGarmentImgLoaded(false);
-    garmentImgRef.current = null;
+    garmentCutoutRef.current = null;
     if (!selectedGarment?.image_url) return;
 
     const img = new Image();
     img.crossOrigin = 'anonymous';
     img.onload = () => {
-      garmentImgRef.current = img;
-      setGarmentImgLoaded(true);
+      garmentCutoutRef.current = createTransparentCutout(img);
     };
     img.onerror = () => {
-      garmentImgRef.current = null;
-      setGarmentImgLoaded(false);
+      // Retry without crossOrigin so multiply blend fallback can still work
+      const fallbackImg = new Image();
+      fallbackImg.onload = () => {
+        garmentCutoutRef.current = { source: fallbackImg, usedChromaKey: false };
+      };
+      fallbackImg.src = selectedGarment.image_url;
     };
     img.src = selectedGarment.image_url;
   }, [selectedGarment]);
@@ -67,6 +110,8 @@ export default function CameraTryOn({ selectedGarment }) {
     stopCamera();
     setStatus('initializing');
     setErrorMsg('');
+    smoothRef.current = null;
+    overlayAlphaRef.current = 0;
 
     if (
       typeof navigator === 'undefined' ||
@@ -96,7 +141,6 @@ export default function CameraTryOn({ selectedGarment }) {
         await videoRef.current.play();
       }
 
-      // Load MediaPipe Tasks Vision locally from /mediapipe/wasm
       const visionModule = await import('@mediapipe/tasks-vision');
       const { FilesetResolver, PoseLandmarker, ImageSegmenter } = visionModule;
 
@@ -138,7 +182,6 @@ export default function CameraTryOn({ selectedGarment }) {
             }
           );
         } catch {
-          // Selfie segmentation optional; pose tracking works independently
           segmenterRef.current = null;
         }
       }
@@ -174,16 +217,17 @@ export default function CameraTryOn({ selectedGarment }) {
         ctx.restore();
 
         const nowMs = performance.now();
+        let confidentPoseThisFrame = false;
+
         if (video.currentTime !== lastVideoTime && poseRef.current) {
           lastVideoTime = video.currentTime;
 
-          // Optional segmentation subtle outline/mask check
           if (segmenterRef.current) {
             try {
               const segResult = segmenterRef.current.segmentForVideo(video, nowMs);
               segResult?.close?.();
             } catch {
-              // Ignore transient frame segmentation errors
+              // Ignore transient segmentation errors
             }
           }
 
@@ -197,88 +241,109 @@ export default function CameraTryOn({ selectedGarment }) {
               const lh = landmarks[23]; // left hip
               const rh = landmarks[24]; // right hip
 
-              // Mirror X coordinates to match mirrored canvas
+              const lsVis = ls.visibility ?? 1;
+              const rsVis = rs.visibility ?? 1;
+
               const lsX = (1 - ls.x) * w;
               const lsY = ls.y * h;
               const rsX = (1 - rs.x) * w;
               const rsY = rs.y * h;
 
-              const hipMidY = ((lh.y + rh.y) / 2) * h;
-              const shoulderMidX = (lsX + rsX) / 2;
-              const shoulderMidY = (lsY + rsY) / 2;
-
               const dx = lsX - rsX;
               const dy = lsY - rsY;
               const shoulderWidth = Math.hypot(dx, dy);
-              const torsoHeight = Math.max(
-                shoulderWidth * 1.15,
-                Math.abs(hipMidY - shoulderMidY) * 1.18
-              );
-              const angle = Math.atan2(dy, dx);
 
-              const target = {
-                cx: shoulderMidX,
-                cy: shoulderMidY + torsoHeight * 0.42,
-                width: shoulderWidth * 1.55,
-                height: torsoHeight * 1.15,
-                angle,
-              };
+              if (lsVis > 0.45 && rsVis > 0.45 && shoulderWidth > w * 0.08) {
+                confidentPoseThisFrame = true;
+                lastSeenPoseRef.current = nowMs;
 
-              if (!smoothRef.current) {
-                smoothRef.current = target;
-              } else {
-                const alpha = 0.28;
-                smoothRef.current = {
-                  cx: smoothRef.current.cx + (target.cx - smoothRef.current.cx) * alpha,
-                  cy: smoothRef.current.cy + (target.cy - smoothRef.current.cy) * alpha,
-                  width:
-                    smoothRef.current.width +
-                    (target.width - smoothRef.current.width) * alpha,
-                  height:
-                    smoothRef.current.height +
-                    (target.height - smoothRef.current.height) * alpha,
-                  angle:
-                    smoothRef.current.angle +
-                    (target.angle - smoothRef.current.angle) * alpha,
+                const hipMidY = ((lh.y + rh.y) / 2) * h;
+                const shoulderMidX = (lsX + rsX) / 2;
+                const shoulderMidY = (lsY + rsY) / 2;
+
+                const isOuterwear = selectedGarment?.category === 'Outerwear';
+                const widthMultiplier = isOuterwear ? 1.6 : 1.45;
+
+                // Strictly clamp overlay dimensions so it never covers the whole screen
+                const rawWidth = shoulderWidth * widthMultiplier;
+                const overlayWidth = Math.max(w * 0.18, Math.min(w * 0.56, rawWidth));
+
+                const rawTorsoH = Math.max(
+                  shoulderWidth * 1.15,
+                  Math.abs(hipMidY - shoulderMidY) * 1.12
+                );
+                const overlayHeight = Math.max(h * 0.22, Math.min(h * 0.65, rawTorsoH));
+
+                const angle = Math.atan2(dy, dx);
+                const target = {
+                  cx: shoulderMidX,
+                  cy: shoulderMidY + overlayHeight * 0.38,
+                  width: overlayWidth,
+                  height: overlayHeight,
+                  angle,
                 };
-              }
 
-              setPoseDetected(true);
-            } else {
-              setPoseDetected(false);
+                if (!smoothRef.current) {
+                  smoothRef.current = target;
+                } else {
+                  const alpha = 0.26;
+                  smoothRef.current = {
+                    cx:
+                      smoothRef.current.cx +
+                      (target.cx - smoothRef.current.cx) * alpha,
+                    cy:
+                      smoothRef.current.cy +
+                      (target.cy - smoothRef.current.cy) * alpha,
+                    width:
+                      smoothRef.current.width +
+                      (target.width - smoothRef.current.width) * alpha,
+                    height:
+                      smoothRef.current.height +
+                      (target.height - smoothRef.current.height) * alpha,
+                    angle:
+                      smoothRef.current.angle +
+                      (target.angle - smoothRef.current.angle) * alpha,
+                  };
+                }
+              }
             }
           } catch {
             // Ignore transient pose frame errors
           }
+        } else if (nowMs - lastSeenPoseRef.current < 350) {
+          confidentPoseThisFrame = true;
         }
 
-        // Draw tracked garment overlay
-        if (smoothRef.current && selectedGarment) {
+        const isTracking =
+          confidentPoseThisFrame || nowMs - lastSeenPoseRef.current < 350;
+        setPoseDetected(isTracking);
+
+        // Smoothly fade in when pose is confidently tracked, fade out when lost
+        overlayAlphaRef.current +=
+          ((isTracking ? 1 : 0) - overlayAlphaRef.current) * 0.18;
+
+        if (!isTracking && overlayAlphaRef.current < 0.03) {
+          smoothRef.current = null;
+        }
+
+        if (
+          smoothRef.current &&
+          garmentCutoutRef.current &&
+          overlayAlphaRef.current > 0.03
+        ) {
           const { cx, cy, width, height, angle } = smoothRef.current;
+          const { source, usedChromaKey } = garmentCutoutRef.current;
+
           ctx.save();
           ctx.translate(cx, cy);
           ctx.rotate(angle);
+          ctx.globalAlpha = 0.94 * overlayAlphaRef.current;
 
-          if (garmentImgRef.current && garmentImgLoaded) {
-            ctx.globalAlpha = 0.9;
-            ctx.drawImage(
-              garmentImgRef.current,
-              -width / 2,
-              -height / 2,
-              width,
-              height
-            );
-          } else {
-            // Clean silhouette fallback when external image blocks CORS
-            ctx.globalAlpha = 0.78;
-            ctx.fillStyle = selectedGarment.color_hex || '#1C1917';
-            ctx.beginPath();
-            ctx.roundRect(-width / 2, -height / 2, width, height, 24);
-            ctx.fill();
-            ctx.strokeStyle = '#C8A97E';
-            ctx.lineWidth = 2;
-            ctx.stroke();
+          if (!usedChromaKey) {
+            ctx.globalCompositeOperation = 'multiply';
           }
+
+          ctx.drawImage(source, -width / 2, -height / 2, width, height);
           ctx.restore();
         }
 
@@ -300,7 +365,7 @@ export default function CameraTryOn({ selectedGarment }) {
         );
       }
     }
-  }, [garmentImgLoaded, selectedGarment, stopCamera]);
+  }, [selectedGarment, stopCamera]);
 
   useEffect(() => {
     startCameraAndAI();
@@ -320,7 +385,7 @@ export default function CameraTryOn({ selectedGarment }) {
   };
 
   return (
-    <div className="relative flex h-full min-h-[470px] flex-col justify-between bg-obsidian-bg sm:min-h-[540px]">
+    <div className="relative flex h-full min-h-[480px] flex-col justify-between bg-obsidian-bg sm:min-h-[540px]">
       <video ref={videoRef} playsInline muted className="hidden" />
 
       {status === 'initializing' && (
@@ -349,7 +414,7 @@ export default function CameraTryOn({ selectedGarment }) {
 
       <canvas
         ref={canvasRef}
-        className="h-[470px] w-full object-cover sm:h-[540px]"
+        className="h-[480px] w-full object-cover sm:h-[540px]"
       />
 
       {/* Top status badge */}

@@ -4,6 +4,8 @@ import { useEffect, useMemo, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { motion } from 'framer-motion';
 import {
+  Box,
+  Camera,
   Check,
   Footprints,
   Loader2,
@@ -29,6 +31,7 @@ import {
   CLOTHING_SIZES,
   SHOE_SIZES,
 } from '../lib/sizing';
+import CameraTryOn from './CameraTryOn';
 
 const MannequinCanvas = dynamic(() => import('./MannequinCanvas'), {
   ssr: false,
@@ -54,6 +57,9 @@ export default function StudioClient() {
   const { theme } = useTheme();
   const { addItem, addLook } = useCart();
 
+  // Studio mode: '3d' | 'camera'
+  const [studioMode, setStudioMode] = useState('3d');
+
   // Mahsulotlar holati
   const [products, setProducts] = useState([]);
   const [loadingProducts, setLoadingProducts] = useState(true);
@@ -63,8 +69,7 @@ export default function StudioClient() {
   const [activeCategory, setActiveCategory] = useState('All');
   const [searchQuery, setSearchQuery] = useState('');
 
-  // Maneken va o'lcham holati
-  const [gender, setGender] = useState('male');
+  // Maneken va o'lcham holati (faqat Erkak)
   const [heightCm, setHeightCm] = useState(175);
   const [weightKg, setWeightKg] = useState(72);
   const [heightInput, setHeightInput] = useState('175');
@@ -113,7 +118,7 @@ export default function StudioClient() {
     };
   }, []);
 
-  // Dastlabki obrazni avtomatik kiyintirish
+  // Dastlabki obrazni avtomatik tanlash
   useEffect(() => {
     if (products.length === 0) return;
     setEquipped((prev) => {
@@ -128,8 +133,8 @@ export default function StudioClient() {
   }, [products]);
 
   const recommendation = useMemo(
-    () => calculateRecommendedSize(gender, heightCm, weightKg),
-    [gender, heightCm, weightKg]
+    () => calculateRecommendedSize(heightCm, weightKg),
+    [heightCm, weightKg]
   );
 
   // O'lcham o'zgarganda qisqa hisoblash indikatori
@@ -139,7 +144,7 @@ export default function StudioClient() {
       setCalculatingSize(false);
     }, 220);
     return () => clearTimeout(timer);
-  }, [gender, heightCm, weightKg]);
+  }, [heightCm, weightKg]);
 
   useEffect(() => {
     setShoeSize(recommendation.shoeSize);
@@ -167,6 +172,16 @@ export default function StudioClient() {
     () =>
       equippedList.reduce((sum, item) => sum + (Number(item.price) || 0), 0),
     [equippedList]
+  );
+
+  const activeTryOnGarment = useMemo(
+    () =>
+      equipped.Outerwear ||
+      equipped.Tops ||
+      equipped.Bottoms ||
+      products[0] ||
+      null,
+    [equipped, products]
   );
 
   const toggleEquip = (product) => {
@@ -227,7 +242,7 @@ export default function StudioClient() {
       )}
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        {/* CHAP: 3D Kiyinish Xonasi va Qomat Boshqaruvi */}
+        {/* CHAP: 3D Kiyinish Xonasi / Kamera Try-On va Qomat Boshqaruvi */}
         <section className="lg:col-span-7">
           <div className="overflow-hidden rounded-3xl border border-warm-border bg-white shadow-sm dark:border-obsidian-border dark:bg-obsidian-card">
             {/* Yuqori Boshqaruv Paneli */}
@@ -235,176 +250,170 @@ export default function StudioClient() {
               <div className="flex items-center gap-2">
                 <button
                   type="button"
-                  onClick={() => setGender('male')}
+                  onClick={() => setStudioMode('3d')}
                   className={`flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
-                    gender === 'male'
+                    studioMode === '3d'
                       ? 'bg-charcoal text-cream dark:bg-champagne-dark dark:text-obsidian-bg'
                       : 'border border-warm-border text-charcoal/70 hover:border-champagne dark:border-obsidian-border dark:text-cream/70'
                   }`}
                 >
-                  <User className="h-3.5 w-3.5" />
-                  Erkak
+                  <Box className="h-3.5 w-3.5" />
+                  3D Studiya
                 </button>
                 <button
                   type="button"
-                  onClick={() => setGender('female')}
+                  onClick={() => setStudioMode('camera')}
                   className={`flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
-                    gender === 'female'
+                    studioMode === 'camera'
                       ? 'bg-charcoal text-cream dark:bg-champagne-dark dark:text-obsidian-bg'
                       : 'border border-warm-border text-charcoal/70 hover:border-champagne dark:border-obsidian-border dark:text-cream/70'
                   }`}
                 >
-                  <User className="h-3.5 w-3.5" />
-                  Ayol
+                  <Camera className="h-3.5 w-3.5" />
+                  Kamera Try-On
                 </button>
+                <span className="hidden items-center gap-1 rounded-full border border-warm-border px-3 py-1 text-[11px] font-medium text-charcoal/70 dark:border-obsidian-border dark:text-cream/70 sm:inline-flex">
+                  <User className="h-3 w-3 text-champagne dark:text-champagne-dark" />
+                  Erkak
+                </span>
               </div>
 
-              <div className="flex flex-wrap items-center gap-1.5">
-                {CAMERA_PRESETS.map((preset) => (
+              {studioMode === '3d' && (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {CAMERA_PRESETS.map((preset) => (
+                    <button
+                      key={preset.key}
+                      type="button"
+                      onClick={() => triggerCamera(preset.key)}
+                      className={`rounded-full px-3 py-1 text-xs font-medium transition ${
+                        cameraPreset === preset.key
+                          ? 'bg-beige text-charcoal dark:bg-obsidian-bg dark:text-champagne-dark'
+                          : 'text-charcoal/60 hover:bg-beige/60 dark:text-cream/60 dark:hover:bg-obsidian-bg'
+                      }`}
+                    >
+                      {preset.label}
+                    </button>
+                  ))}
                   <button
-                    key={preset.key}
                     type="button"
-                    onClick={() => triggerCamera(preset.key)}
-                    className={`rounded-full px-3 py-1 text-xs font-medium transition ${
-                      cameraPreset === preset.key
-                        ? 'bg-beige text-charcoal dark:bg-obsidian-bg dark:text-champagne-dark'
-                        : 'text-charcoal/60 hover:bg-beige/60 dark:text-cream/60 dark:hover:bg-obsidian-bg'
+                    onClick={() => triggerCamera('reset')}
+                    className="flex items-center gap-1 rounded-full px-2.5 py-1 text-xs text-charcoal/60 transition hover:bg-beige/60 dark:text-cream/60 dark:hover:bg-obsidian-bg"
+                    title="Kamerani tiklash"
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" />
+                    Tiklash
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setIsWalking((w) => !w)}
+                    className={`ml-1 flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition ${
+                      isWalking
+                        ? 'border-champagne bg-champagne text-charcoal dark:border-champagne-dark dark:bg-champagne-dark dark:text-obsidian-bg'
+                        : 'border-warm-border text-charcoal hover:border-champagne dark:border-obsidian-border dark:text-cream'
                     }`}
                   >
-                    {preset.label}
+                    <Footprints className="h-3.5 w-3.5" />
+                    {isWalking ? 'Yurmoqda' : 'Yurish'}
                   </button>
-                ))}
-                <button
-                  type="button"
-                  onClick={() => triggerCamera('reset')}
-                  className="flex items-center gap-1 rounded-full px-2.5 py-1 text-xs text-charcoal/60 transition hover:bg-beige/60 dark:text-cream/60 dark:hover:bg-obsidian-bg"
-                  title="Kamerani tiklash"
-                >
-                  <RotateCcw className="h-3.5 w-3.5" />
-                  Tiklash
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setIsWalking((w) => !w)}
-                  className={`ml-1 flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition ${
-                    isWalking
-                      ? 'border-champagne bg-champagne text-charcoal dark:border-champagne-dark dark:bg-champagne-dark dark:text-obsidian-bg'
-                      : 'border-warm-border text-charcoal hover:border-champagne dark:border-obsidian-border dark:text-cream'
-                  }`}
-                >
-                  <Footprints className="h-3.5 w-3.5" />
-                  {isWalking ? 'Yurmoqda' : 'Yurish'}
-                </button>
-              </div>
-            </div>
-
-            {/* 3D Sahna */}
-            <div className="relative h-[470px] sm:h-[540px]">
-              <MannequinCanvas
-                gender={gender}
-                heightCm={heightCm}
-                weightKg={weightKg}
-                isWalking={isWalking}
-                equipped={equipped}
-                cameraPreset={cameraPreset}
-                presetTrigger={presetTrigger}
-                isDark={theme === 'dark'}
-              />
-
-              {/* Tavsiya etilgan razmer oynachasi */}
-              <div className="pointer-events-none absolute left-4 top-4 rounded-2xl border border-warm-border bg-cream/90 px-3.5 py-2 backdrop-blur-md dark:border-obsidian-border dark:bg-obsidian-bg/90">
-                <div className="flex items-center gap-2 text-xs">
-                  <Sparkles className="h-3.5 w-3.5 text-champagne dark:text-champagne-dark" />
-                  <span className="text-charcoal/70 dark:text-cream/70">
-                    Tavsiya etilgan razmer:
-                  </span>
-                  {calculatingSize ? (
-                    <span className="flex items-center gap-1 text-[11px] text-champagne">
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                      Hisoblanmoqda...
-                    </span>
-                  ) : (
-                    <span className="font-bold text-charcoal dark:text-cream">
-                      {recommendation.size}
-                    </span>
-                  )}
                 </div>
-                <p className="mt-0.5 text-[11px] text-charcoal/60 dark:text-cream/60">
-                  {recommendation.fitNote} • BMI {recommendation.bmi}
-                </p>
-              </div>
+              )}
             </div>
 
-            {/* Bo'y va Vazn kiritish + Razmer tanlash */}
+            {/* 3D Sahna yoki Kamera Try-On */}
+            <div className="relative h-[470px] sm:h-[540px]">
+              {studioMode === '3d' ? (
+                <>
+                  <MannequinCanvas
+                    heightCm={heightCm}
+                    weightKg={weightKg}
+                    isWalking={isWalking}
+                    cameraPreset={cameraPreset}
+                    presetTrigger={presetTrigger}
+                    isDark={theme === 'dark'}
+                  />
+
+                  {/* Tavsiya etilgan razmer oynachasi */}
+                  <div className="pointer-events-none absolute left-4 top-4 rounded-2xl border border-warm-border bg-cream/90 px-3.5 py-2 backdrop-blur-md dark:border-obsidian-border dark:bg-obsidian-bg/90">
+                    <div className="flex items-center gap-2 text-xs">
+                      <Sparkles className="h-3.5 w-3.5 text-champagne dark:text-champagne-dark" />
+                      <span className="text-charcoal/70 dark:text-cream/70">
+                        Tavsiya etilgan razmer:
+                      </span>
+                      {calculatingSize ? (
+                        <span className="flex items-center gap-1 text-[11px] text-champagne">
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          Hisoblanmoqda...
+                        </span>
+                      ) : (
+                        <span className="font-bold text-charcoal dark:text-cream">
+                          {recommendation.size}
+                        </span>
+                      )}
+                    </div>
+                    <p className="mt-0.5 text-[11px] text-charcoal/60 dark:text-cream/60">
+                      {recommendation.fitNote} • BMI {recommendation.bmi}
+                    </p>
+                  </div>
+                </>
+              ) : (
+                <CameraTryOn selectedGarment={activeTryOnGarment} />
+              )}
+            </div>
+
+            {/* Bo'y va Vazn to'g'ridan-to'g'ri raqamda kiritish (slaydersiz) + Razmer tanlash */}
             <div className="grid grid-cols-1 gap-5 border-t border-warm-border bg-cream/50 p-5 dark:border-obsidian-border dark:bg-obsidian-bg/40 sm:grid-cols-2">
               {/* Bo'y (sm) */}
-              <div>
-                <div className="mb-2 flex items-center justify-between gap-2">
-                  <label className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-charcoal/75 dark:text-cream/75">
-                    <Ruler className="h-3.5 w-3.5 text-champagne dark:text-champagne-dark" />
-                    Bo‘y (sm)
-                  </label>
-                  <div className="flex items-center gap-1">
-                    <input
-                      type="number"
-                      min={140}
-                      max={215}
-                      value={heightInput}
-                      onChange={(e) => handleHeightInputChange(e.target.value)}
-                      onBlur={handleHeightBlur}
-                      placeholder="175"
-                      className="w-20 rounded-lg border border-warm-border bg-white px-2.5 py-1 text-right text-sm font-semibold outline-none focus:border-champagne dark:border-obsidian-border dark:bg-obsidian-card dark:focus:border-champagne-dark"
-                    />
-                    <span className="text-xs text-charcoal/60 dark:text-cream/60">sm</span>
-                  </div>
+              <div className="flex items-center justify-between gap-3 rounded-2xl border border-warm-border bg-white px-4 py-3 dark:border-obsidian-border dark:bg-obsidian-card">
+                <label
+                  htmlFor="height-input"
+                  className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-charcoal/80 dark:text-cream/80"
+                >
+                  <Ruler className="h-4 w-4 text-champagne dark:text-champagne-dark" />
+                  Bo&apos;y (sm)
+                </label>
+                <div className="flex items-center gap-1.5">
+                  <input
+                    id="height-input"
+                    type="number"
+                    min={140}
+                    max={215}
+                    value={heightInput}
+                    onChange={(e) => handleHeightInputChange(e.target.value)}
+                    onBlur={handleHeightBlur}
+                    placeholder="168"
+                    className="w-24 rounded-xl border border-warm-border bg-cream/60 px-3 py-1.5 text-right text-sm font-semibold outline-none transition focus:border-champagne dark:border-obsidian-border dark:bg-obsidian-bg dark:focus:border-champagne-dark"
+                  />
+                  <span className="text-xs font-medium text-charcoal/60 dark:text-cream/60">
+                    sm
+                  </span>
                 </div>
-                <input
-                  type="range"
-                  min={140}
-                  max={215}
-                  value={heightCm}
-                  onChange={(e) => {
-                    const v = Number(e.target.value);
-                    setHeightCm(v);
-                    setHeightInput(String(v));
-                  }}
-                  className="looklab-slider w-full"
-                />
               </div>
 
               {/* Vazn (kg) */}
-              <div>
-                <div className="mb-2 flex items-center justify-between gap-2">
-                  <label className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-charcoal/75 dark:text-cream/75">
-                    <Weight className="h-3.5 w-3.5 text-champagne dark:text-champagne-dark" />
-                    Vazn (kg)
-                  </label>
-                  <div className="flex items-center gap-1">
-                    <input
-                      type="number"
-                      min={35}
-                      max={160}
-                      value={weightInput}
-                      onChange={(e) => handleWeightInputChange(e.target.value)}
-                      onBlur={handleWeightBlur}
-                      placeholder="72"
-                      className="w-20 rounded-lg border border-warm-border bg-white px-2.5 py-1 text-right text-sm font-semibold outline-none focus:border-champagne dark:border-obsidian-border dark:bg-obsidian-card dark:focus:border-champagne-dark"
-                    />
-                    <span className="text-xs text-charcoal/60 dark:text-cream/60">kg</span>
-                  </div>
+              <div className="flex items-center justify-between gap-3 rounded-2xl border border-warm-border bg-white px-4 py-3 dark:border-obsidian-border dark:bg-obsidian-card">
+                <label
+                  htmlFor="weight-input"
+                  className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-charcoal/80 dark:text-cream/80"
+                >
+                  <Weight className="h-4 w-4 text-champagne dark:text-champagne-dark" />
+                  Vazn (kg)
+                </label>
+                <div className="flex items-center gap-1.5">
+                  <input
+                    id="weight-input"
+                    type="number"
+                    min={35}
+                    max={160}
+                    value={weightInput}
+                    onChange={(e) => handleWeightInputChange(e.target.value)}
+                    onBlur={handleWeightBlur}
+                    placeholder="50"
+                    className="w-24 rounded-xl border border-warm-border bg-cream/60 px-3 py-1.5 text-right text-sm font-semibold outline-none transition focus:border-champagne dark:border-obsidian-border dark:bg-obsidian-bg dark:focus:border-champagne-dark"
+                  />
+                  <span className="text-xs font-medium text-charcoal/60 dark:text-cream/60">
+                    kg
+                  </span>
                 </div>
-                <input
-                  type="range"
-                  min={35}
-                  max={160}
-                  value={weightKg}
-                  onChange={(e) => {
-                    const v = Number(e.target.value);
-                    setWeightKg(v);
-                    setWeightInput(String(v));
-                  }}
-                  className="looklab-slider w-full"
-                />
               </div>
 
               {/* Razmerni qo'lda tanlash */}
@@ -467,7 +476,7 @@ export default function StudioClient() {
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-champagne dark:text-champagne-dark">
-                  Joriy 3D Obraz
+                  Joriy Obraz
                 </p>
                 <h3 className="font-serif text-xl font-semibold">
                   {equippedList.length} ta kiyim tanlangan
@@ -524,7 +533,7 @@ export default function StudioClient() {
                           setEquipped((prev) => ({ ...prev, [cat]: null }))
                         }
                         className="ml-2 rounded-full p-1 text-charcoal/40 hover:bg-beige hover:text-charcoal dark:text-cream/40 dark:hover:bg-obsidian-card dark:hover:text-cream"
-                        title="Yechish"
+                        title="Olib tashlash"
                       >
                         <X className="h-3.5 w-3.5" />
                       </button>
@@ -658,10 +667,10 @@ export default function StudioClient() {
                             {isEquipped ? (
                               <>
                                 <Check className="h-3.5 w-3.5" />
-                                Kiyilgan
+                                Tanlangan
                               </>
                             ) : (
-                              '3D da kiyish'
+                              'Tanlash / Try-On'
                             )}
                           </button>
 
